@@ -4,11 +4,12 @@
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { parseGameBuild } from "$lib/core/gamebuild";
 import { DEFAULT_CONFIG, type MosaicConfig } from "$lib/core/geometry";
 import {
   luaNum, luaStr, parseBounds, parseCaptureIndex, parseHeightmap, parseMapCells, parsePlan, parseWaterGrid, type Bounds, type Heightmap,
 } from "$lib/core/lua";
-import { fileStat, readText } from "$lib/platform/fsx";
+import { fileStat, joinPath, readText } from "$lib/platform/fsx";
 import { capturePlanPath, detectUserdata, exportFile, gamePaths, type GamePaths } from "$lib/platform/paths";
 
 const LS_SETTINGS = "hq.settings";
@@ -88,6 +89,8 @@ function saveJson(key: string, value: unknown): void {
 class AppState {
   settings = $state(loadJson(LS_SETTINGS, { userdata: "", modDir: "" }));
   candidates = $state<string[]>([]);
+  /** Game build read from <UD>/crash_dump/stdout.txt (null: unknown). */
+  gameBuild = $state<number | null>(null);
   config = $state<MosaicConfig>(withMode(withoutTimingOverrides(loadJson(LS_CONFIG, DEFAULT_CONFIG)), hasSaved(LS_CONFIG)));
   map = $state<MapData | null>(null);
   /** Translation key of the map loading problem, if any. */
@@ -168,6 +171,13 @@ class AppState {
     }
     this.startPolling();
     void this.allowSavedDirs();
+    void this.readGameBuild();
+  }
+
+  /** The build of the game that last ran in this userdata folder (its log is rewritten at each launch). */
+  async readGameBuild(): Promise<void> {
+    const ud = this.settings.userdata;
+    this.gameBuild = ud ? parseGameBuild(await readText(joinPath(ud, "crash_dump", "stdout.txt"))) : null;
   }
 
   /** Re-grant the saved folders: the dialog scope is not kept across launches (no persisted-scope plugin). */
@@ -187,6 +197,7 @@ class AppState {
     this.map = null;
     void this.allowSavedDirs();
     void this.reloadMap();
+    void this.readGameBuild();
   }
 
   setConfig(patch: Partial<MosaicConfig>): void {

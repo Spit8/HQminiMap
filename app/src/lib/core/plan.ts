@@ -12,10 +12,14 @@ import { fmtF, fmtG } from "./pyfmt";
 /** CameraFrame nadir pitch (−4.5π − 3.3e-5; probe-locked, see docs/agent-memory). */
 export const NADIR_PITCH = -14.1372;
 export const CUTSCENE_PREFIX = "hqminimap::/hqminimap/cutscenes/mosaic_run_p";
-/** Seconds per tile segment (1 s was the validated reference; 25 % slower since the game skipped tiles, HQ-044). */
-export const SEG_DUR = 1.25;
+/**
+ * Seconds per tile segment. Since game build 40423 the game writes at most one screenshot every
+ * ~2.5 s and drops the requests in between (HQ-052): 3 s leaves a margin. (1 s was the validated
+ * reference on build 40408, then 1.25 s, HQ-044.)
+ */
+export const SEG_DUR = 3;
 /** Screenshot time inside the stationary hold [HOLD_EPS, SEG_DUR − TRANSIT − HOLD_EPS] (scaled with SEG_DUR). */
-export const SHOT_OFFSET = 0.3125;
+export const SHOT_OFFSET = 0.75;
 /** Duplicate keyframe spacing at each end of a hold. */
 export const HOLD_EPS = 0.02;
 /** Seconds between hold end and next tile. */

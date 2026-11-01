@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { computeMosaic, FOV_V_DEG_MAX, FOV_V_DEG_MIN, type Mosaic } from "$lib/core/geometry";
-  import { modFiles, planSignature, writeIssue, type WriteIssue } from "$lib/core/modwriter";
+  import { CAPTURE_PLAN_NAME, modFiles, planSignature, writeIssue, type WriteIssue } from "$lib/core/modwriter";
   import { estimateOrtho } from "$lib/core/pyramid";
   import { fmtDate, fmtNum, t } from "$lib/i18n/index.svelte";
   import { OVERVIEW_MAX_SIDE } from "$lib/state/orthoExport";
   import { bytesPerTile, fmtBytes, fmtDuration, secPerMp } from "$lib/state/orthoSpeed";
   import { ensureDir, fileExists, joinPath, listFiles, removeFile, writeText } from "$lib/platform/fsx";
-  import { capturePlanPath, cutsceneDir, legacyModPlanPath } from "$lib/platform/paths";
+  import { capturePlanPath, cutsceneDir, legacyExportFile, legacyModPlanPath } from "$lib/platform/paths";
   import { app } from "$lib/state/app.svelte";
   import { aspectName, pngSize, RESOLUTIONS } from "$lib/core/png";
   import { parseShotName } from "$lib/core/tiles";
@@ -443,9 +443,10 @@
       await ensureDir(dir);
       for (const f of await listFiles(dir, /^mosaic_run_p\d+\.lua$/)) await removeFile(f.path);
       for (const c of files.cutscenes) await writeText(joinPath(dir, c.name), c.text);
-      await ensureDir(p.exportDir);
+      await ensureDir(p.sharedDir);
       await writeText(capturePlanPath(p), files.plan);
       await removeFile(legacyModPlanPath(p));
+      await removeFile(legacyExportFile(p, CAPTURE_PLAN_NAME));
       await refreshModPlan();
       writeMsg = null;
       return true;

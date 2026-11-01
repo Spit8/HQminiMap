@@ -41,6 +41,9 @@ node tools/bump-version.mjs <x.y.z>       # même version partout (app, Tauri, C
 3. La CI (`.github/workflows/release.yml`) construit les installeurs Windows, Linux et macOS et le zip du mod, dans une **release brouillon**.
 4. Relis la release sur GitHub, puis publie-la. Tant qu'elle reste en brouillon (ou en pré-release), les apps installées ne la voient pas.
 
+### Après une mise à jour du jeu
+Teste l'export, les données en direct et un scan, puis ajoute la build (`Starting up build version` dans `<UD>/crash_dump/stdout.txt`) à `TESTED_BUILDS` dans `app/src/lib/core/gamebuild.ts`. Pour toute autre build, l'app affiche une note discrète dans Options. Depuis la build 40423, un mod ne peut lire et écrire que `towns_industries`, `heightmaps` et `mod_presets` : les fichiers échangés entre l'app et le mod sont `towns_industries/hqminimap_*.lua`.
+
 ### Publier le mod sur le Mod Hub (mod.io)
 1. Augmente `revision` dans `mod/mod.json`, puis `node tools/deploy-dev.mjs` : le mod part dans `staging_area`.
 2. Redémarre le jeu, écris une nouvelle grille depuis l'app et lance une capture : elle doit aller au bout.

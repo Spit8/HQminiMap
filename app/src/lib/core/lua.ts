@@ -1,5 +1,5 @@
 /**
- * Readers for the Lua tables the HQminiMap mod writes (app.saveUserdata → <UD>/hqminimap/*.lua)
+ * Readers for the Lua tables the HQminiMap mod writes (app.saveUserdata → <UD>/towns_industries/hqminimap_*.lua)
  * and for the mosaic_plan.lua the app writes. Regex-based on purpose: the files are flat,
  * machine-written tables (same parsing as the miniMapper reference generator).
  */

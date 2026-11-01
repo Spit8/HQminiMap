@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCaptureIndex } from "../src/lib/core/lua";
-import { counterBase, matchByCounter, matchShots, parseShotName, parseTileName, runShots, tileNameFor } from "../src/lib/core/tiles";
+import { counterBase, droppedShots, matchByCounter, matchShots, parseShotName, parseTileName, runShots, tileNameFor } from "../src/lib/core/tiles";
 
 /** TF3-style screenshot name for local wall time `t` (unix s) and counter n. */
 function shotName(t: number, n: number): string {
@@ -140,5 +140,14 @@ describe("parseCaptureIndex shotTimes", () => {
     expect(parseCaptureIndex(empty).hasShotTimes).toBe(true);
     expect(parseCaptureIndex(empty).shotTimes).toEqual([]);
     expect(parseCaptureIndex(some)).toMatchObject({ hasShotTimes: true, shotTimes: [11, 12] });
+  });
+});
+
+describe("screenshots dropped by the game", () => {
+  it("counts the shots the game never wrote (build 40423: 18 requested at 1.25 s, 9 written)", () => {
+    expect(droppedShots(18, 9)).toBe(9);
+    expect(droppedShots(18, 18)).toBe(0);
+    // A screenshot taken by hand during the scan is an extra, never a negative count.
+    expect(droppedShots(18, 19)).toBe(0);
   });
 });

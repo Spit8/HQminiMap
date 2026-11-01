@@ -5,6 +5,7 @@
   import { fileExists, joinPath } from "$lib/platform/fsx";
   import { detectUserdata } from "$lib/platform/paths";
   import { app } from "$lib/state/app.svelte";
+  import { buildWarning, testedBuildsText } from "$lib/core/gamebuild";
   import History from "./History.svelte";
   import LiveSettings from "./LiveSettings.svelte";
   import MapStyleSettings from "./MapStyleSettings.svelte";
@@ -24,7 +25,7 @@
   });
 
   const folders = $derived(app.paths ? ([
-    ["settings.exports", app.paths.exportDir], ["settings.screenshots", app.paths.screenshots], ["settings.runs", app.paths.runsDir],
+    ["settings.exports", app.paths.sharedDir], ["settings.screenshots", app.paths.screenshots], ["settings.runs", app.paths.runsDir],
   ] as const) : []);
 
   async function pickUserdata(): Promise<void> {
@@ -76,6 +77,9 @@
           </span>
         </div>
         {#if detectMsg}<p class="note dim">{t(detectMsg)}</p>{/if}
+        {#if buildWarning(app.gameBuild)}
+          <p class="note dim">{t(buildWarning(app.gameBuild) === "newer" ? "settings.buildNewer" : "settings.buildOlder", { build: app.gameBuild ?? "", tested: testedBuildsText() })}</p>
+        {/if}
         {#if app.candidates.length}
           <details class="note"><summary class="dim">{t("settings.tried")}</summary>
             {#each app.candidates as c (c)}<p class="mono dim">{c}</p>{/each}

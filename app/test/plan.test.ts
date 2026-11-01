@@ -29,7 +29,7 @@ interface Golden {
 
 /** Comment lines carry the generator name: compare everything else. */
 const code = (s: string) => s.split("\n").filter((l) => !l.startsWith("--")).join("\n");
-/** Timing the reference generator used (1 s per tile; the app now defaults to 1.25 s, HQ-044). */
+/** Timing the reference generator used (1 s per tile; the app now defaults to 3 s, HQ-052). */
 const REF_TIMING = { SEG_DUR: 1, SHOT_OFFSET: 0.25 };
 
 function suite(label: string, goldenFile: string, terrainDir: string) {

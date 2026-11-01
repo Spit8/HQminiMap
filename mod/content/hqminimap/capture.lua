@@ -1,7 +1,7 @@
 -- x1 mosaic capture: plays the CameraFrame cutscenes written by the HQminiMap app
 -- (cutscenes/mosaic_run_pXX.lua, one per pitch — pitch is frozen per playCutscene) and takes one
 -- screenshot per tile hold. Lattice and timings come from mosaic_plan.lua. Progress is written
--- to <userdata>/hqminimap/capture_index.lua, which the app uses to collect the screenshots.
+-- to <userdata>/towns_industries/hqminimap_capture_index.lua, which the app uses to collect the screenshots.
 -- Driven by tick() from the GUI window pump (react.onStep).
 
 local io_util = ug_require "hqminimap::/hqminimap/io_util.lua"
@@ -15,9 +15,10 @@ local PLAN_PATH = "hqminimap::/hqminimap/mosaic_plan.lua"
 local CUTSCENE_PREFIX = "hqminimap::/hqminimap/cutscenes/mosaic_run_p"
 local SCREENSHOT_SCALE = 1
 -- Fallback timings (the plan always provides them).
--- Defaults when the plan does not say (the app writes them): 1.25 s per tile, shot at 0.3125 s.
-local SEG_DUR = 1.25
-local SHOT_OFFSET = 0.3125
+-- Defaults when the plan does not say (the app writes them): 3 s per tile, shot at 0.75 s (the game
+-- writes at most one screenshot every ~2.5 s since build 40423).
+local SEG_DUR = 3
+local SHOT_OFFSET = 0.75
 local ENV_SETTLE_SEC = 2
 -- Waits are in wall-clock seconds (io_util.nowUnix, whole seconds), never in frames: the game may run
 -- at 30 or 240 fps. A cutscene may last its length plus PLAY_MARGIN_SEC, at least MIN_MAX_WAIT_SEC.
@@ -236,7 +237,7 @@ local function displaySeq(ix, iy, nX, nY)
 	return (nX - 1 - ix) * nY + (nY - 1 - iy) + 1
 end
 
---- Capture plan written by the app (<userdata>/hqminimap/capture_plan.lua), re-read at each call
+--- Capture plan written by the app (<userdata>/towns_industries/hqminimap_capture_plan.lua), re-read at each call
 --- with app.loadUserdata — unlike ug_require, which keeps a stale copy until the save is reloaded
 --- while the cutscene files themselves are re-read. Returns the plan or nil + reason.
 function M.loadPlan()

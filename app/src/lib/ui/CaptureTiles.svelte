@@ -137,6 +137,7 @@
   </div>
 
   {#if selected}
+    {#if selected.dropped}<p class="err">{t("tiles.dropped", { n: selected.dropped, shots: selected.dropped + selected.collected + (selected.extras ?? 0) })}</p>{/if}
     {#if selected.extras}<p class="warn">{t("tiles.extras", { n: selected.extras })}</p>{/if}
     {#if selected.error}<p class="err">{t("tiles.modError", { error: selected.error })}</p>{/if}
     {#if lab.planState === "missing"}

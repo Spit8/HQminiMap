@@ -12,7 +12,7 @@
 import { parseCaptureIndex, type CaptureIndex } from "$lib/core/lua";
 import { fmtDate } from "$lib/i18n/index.svelte";
 import {
-  COUNTER_MAX_LAG_SEC, counterBase, matchByCounter, matchShots, MIN_FILE_AGE_MS, parseShotName, runShots,
+  COUNTER_MAX_LAG_SEC, counterBase, droppedShots, matchByCounter, matchShots, MIN_FILE_AGE_MS, parseShotName, runShots,
   SHOT_MATCH_BEFORE_SEC, tileNameFor,
 } from "$lib/core/tiles";
 import {
@@ -55,6 +55,8 @@ export interface RunMeta {
   extras?: number;
   /** Game counter (img_N) of the run's first image: tile k is image base + k. */
   counterBase?: number;
+  /** Screenshots requested by the mod that the game never wrote (known once the scan settled). */
+  dropped?: number;
   finished: boolean;
   error: string | null;
   /** Pyramid present (ortho exported). */
@@ -109,6 +111,8 @@ class RunsState {
     for (const id of ids) this.done.add(id);
     if (!p) return;
     try {
+      // Created by the app now: the mod no longer writes in <UD>/hqminimap (game build 40423).
+      await ensureDir(p.exportDir);
       await writeText(joinPath(p.exportDir, DONE_FILE), JSON.stringify([...this.done]));
     } catch (err) {
       console.warn(DONE_FILE, err);
@@ -200,15 +204,18 @@ class RunsState {
     const done = idx.finishedAt != null;
     // Until the capture settles (FINISHED_GRACE_SEC after its end): late files, then its extras.
     await this.collectShots(p, idx, dir);
+    // Scan over and its last files written: every file of its span is now a tile or an extra.
+    const settled = done && nowSec - idx.finishedAt! > COUNTER_MAX_LAG_SEC && idx.hasShotTimes;
+    const dropped = settled ? droppedShots(idx.shotTimes.length, this.collected.size + this.extras.size) : 0;
     const meta: RunMeta = {
       id, startedAt: idx.startedAt, nX: idx.nX, nY: idx.nY, pitchCount: idx.pitchCount, zEye: this.zEye,
       expected, collected: this.collected.size, extras: this.extras.size, finished: done, error: idx.error,
-      counterBase: this.counterBase ?? undefined, hasOrtho: false, dir,
+      counterBase: this.counterBase ?? undefined, dropped: dropped || undefined, hasOrtho: false, dir,
     };
     const prev = this.live;
     this.live = meta;
     if (!prev || prev.id !== id || prev.collected !== meta.collected || prev.finished !== done
-      || prev.extras !== meta.extras || prev.counterBase !== meta.counterBase) {
+      || prev.extras !== meta.extras || prev.counterBase !== meta.counterBase || prev.dropped !== meta.dropped) {
       await this.saveRunJson(meta);
       // Only the live run's counts changed (one more tile): update its entry, no rereading of
       // every run's files; a new or finished run reloads the list.
@@ -435,7 +442,7 @@ class RunsState {
         const disk = this.runs[i]!;
         this.runs[i] = {
           ...disk, collected: live.collected, finished: live.finished, extras: live.extras,
-          error: live.error, counterBase: live.counterBase,
+          error: live.error, counterBase: live.counterBase, dropped: live.dropped,
         };
       }
     }

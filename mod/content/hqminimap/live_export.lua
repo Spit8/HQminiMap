@@ -1,5 +1,5 @@
 -- Live game data for the HQminiMap app (Visualiser layers) + app commands (teleport, focus, scan).
--- The app writes <UD>/hqminimap/live_request.lua { enabled, intervals = {towns=…, …}, cmd = {seq, …} };
+-- The app writes <UD>/towns_industries/hqminimap_live_request.lua { enabled, intervals = {towns=…, …}, cmd = {seq, …} };
 -- this module re-reads it every REQUEST_SEC (REQUEST_FRAMES without a clock) and, at the requested cadence, writes
 -- live_towns / live_industries / live_stations / live_lines / live_vehicles / live_stats /
 -- live_routes, plus live_status (job timings, first warning, last command). Driven every frame by

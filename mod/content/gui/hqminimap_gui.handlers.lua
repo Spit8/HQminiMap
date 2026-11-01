@@ -154,6 +154,11 @@ function handlers.buttonIcon(react)
 		if ok and not buttonPumpLogged then
 			buttonPumpLogged = true
 			print("[hqminimap] button pump installed")
+			local io_util = requireHq "hqminimap::/hqminimap/io_util.lua"
+			if io_util ~= nil then
+				io_util.log("userdata " .. tostring(io_util.userdataFolder()) .. ", shared files in "
+					.. io_util.SHARED_DIR .. "/" .. io_util.FILE_PREFIX .. "*.lua")
+			end
 		end
 	end
 	return "hqminimap::/gui/icons/hqminimap.tga"

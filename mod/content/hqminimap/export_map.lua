@@ -1,5 +1,5 @@
 -- "Exporter la carte": map.lua (bounds, meta, coarse terrain) + heightmap.lua (fine relief)
--- in <userdata>/hqminimap/. The HQminiMap app watches these files and plans the capture.
+-- in <userdata>/towns_industries/hqminimap_*.lua. The HQminiMap app watches these files and plans the capture.
 
 local io_util = ug_require "hqminimap::/hqminimap/io_util.lua"
 local collect_terrain = ug_require "hqminimap::/hqminimap/collect_terrain.lua"
@@ -61,9 +61,6 @@ function M.run()
 	local ok, info = io_util.saveTable("map", payload)
 	if not ok then
 		return { ok = false, error = "map: " .. tostring(info) }
-	end
-	if info.fallback then
-		io_util.log("WARN userdata/hqminimap refused; wrote under " .. tostring(info.directory))
 	end
 	io_util.log(string.format("export OK bounds=%.0fx%.0f heightmap=%s -> %s", bounds.width, bounds.height,
 		tostring(n), tostring(info.pathHint)))

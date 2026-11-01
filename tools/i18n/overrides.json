@@ -96,7 +96,8 @@
   "mod:err_mismatch": "die Zwischensequenz passt nicht zum Raster (%d Bilder statt %d): Starte den Scan erneut aus der App",
   "mod:err_not_started": "die Zwischensequenz ist nicht gestartet (Raster aus der HQminiMap-App geschrieben?)",
   "mod:err_timeout": "Zeitüberschreitung der Zwischensequenz, Bilder=%d",
-  "mod:err_skipped": "übersprungenes Bild (Kachel %d)"
+  "mod:err_skipped": "übersprungenes Bild (Kachel %d)",
+  "app:tiles.dropped": "Das Spiel hat {n} der {shots} Screenshots dieses Scans übersprungen (seit Build 40423 erstellt das Spiel höchstens einen Screenshot alle ~2,5 Sekunden): Die Aufnahme ist unvollständig, starte den Scan der Karte erneut."
  },
  "it": {
   "app:grid.write": "Scansiona la mappa nel gioco",
@@ -263,6 +264,9 @@
   "app:export.running": "正在导出…",
   "app:viewer.info": "{w}×{h} px · {gsd} m/px",
   "mod:err_busy": "已有扫描正在进行",
-  "mod:err_no_plan": "没有网格：请在 HQminiMap 应用（GridLab）中写入"
+  "mod:err_no_plan": "没有网格：请在 HQminiMap 应用（GridLab）中写入",
+  "app:settings.buildNewer": "游戏版本 {build}：比 HQminiMap 测试过的版本更新（{tested}）。如果导出、实时数据或扫描失败，请检查 HQminiMap 是否有更新，或发送游戏日志（crash_dump/stdout.txt）。",
+  "app:settings.buildOlder": "游戏版本 {build}：比 HQminiMap 测试过的版本更旧（{tested}）。如果导出、实时数据或扫描失败，请更新游戏。",
+  "app:tiles.dropped": "游戏跳过了本次扫描 {shots} 张截图中的 {n} 张（自游戏版本 40423 起，游戏最多每约 2.5 秒截一张图）：采集不完整，请重新扫描地图。"
  }
 }

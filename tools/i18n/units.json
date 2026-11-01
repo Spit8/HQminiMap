@@ -987,6 +987,13 @@
     "kind": "sentence"
   },
   {
+    "id": "app:tiles.dropped",
+    "text": "The game skipped {n} of the {shots} screenshots of this scan (since game build 40423 it takes at most one every ~2.5 s): the capture is incomplete, scan the map again.",
+    "ref": "Le jeu a sauté {n} des {shots} captures d'écran de ce scan (depuis la build 40423, il n'en prend plus qu'une toutes les 2,5 s environ) : la capture est incomplète, relance le scan de la carte.",
+    "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
+    "kind": "sentence"
+  },
+  {
     "id": "app:tiles.modError",
     "text": "Mod error: {error}",
     "ref": "Erreur du mod : {error}",
@@ -1328,6 +1335,20 @@
     "ref": "Le mod HQminiMap n'est pas installé à cet endroit.",
     "context": "Options tab: language, game data folder, installed mod folder.",
     "kind": "label"
+  },
+  {
+    "id": "app:settings.buildNewer",
+    "text": "Game build {build}: newer than the ones HQminiMap was tested with ({tested}). If the export, live data or scan fail, check for an HQminiMap update or send the game's log (crash_dump/stdout.txt).",
+    "ref": "Build du jeu {build} : plus récente que celles testées avec HQminiMap ({tested}). Si l'export, les données en direct ou le scan échouent, cherche une mise à jour d'HQminiMap ou envoie le journal du jeu (crash_dump/stdout.txt).",
+    "context": "Options tab: language, game data folder, installed mod folder.",
+    "kind": "sentence"
+  },
+  {
+    "id": "app:settings.buildOlder",
+    "text": "Game build {build}: older than the ones HQminiMap was tested with ({tested}). If the export, live data or scan fail, update the game.",
+    "ref": "Build du jeu {build} : plus ancienne que celles testées avec HQminiMap ({tested}). Si l'export, les données en direct ou le scan échouent, mets le jeu à jour.",
+    "context": "Options tab: language, game data folder, installed mod folder.",
+    "kind": "sentence"
   },
   {
     "id": "app:settings.modFound",

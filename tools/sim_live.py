@@ -23,10 +23,17 @@ SAVED, WRITES, FOCUS = {}, {}, nil
 REQUEST = nil
 local function file(p) local f = assert(io.open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
 os = { time = function() return T end, clock = function() return T end }
+-- Game build 40423: a mod may only use these userdata folders, the others throw.
+local ALLOWED = { towns_industries = true, heightmaps = true, mod_presets = true }
+local function shared(d, n)
+  if not ALLOWED[d] then error("The directory you trying to access is not available or invalid") end
+  assert(n:sub(1, 10) == "hqminimap_", "shared file without the hqminimap_ prefix: " .. n)
+  return n:sub(11)
+end
 app = {
-  saveUserdata = function(d, n, t) SAVED[n] = t; WRITES[n] = (WRITES[n] or 0) + 1 end,
+  saveUserdata = function(d, n, t) n = shared(d, n); SAVED[n] = t; WRITES[n] = (WRITES[n] or 0) + 1 end,
   removeUserdata = function() end,
-  loadUserdata = function(d, n) if d == "hqminimap" and n == "live_request" then return REQUEST end end,
+  loadUserdata = function(d, n) if shared(d, n) == "live_request" then return REQUEST end end,
   getUserDataFolder = function() return "C:/UD" end,
 }
 local CT = setmetatable({}, { __index = function(_, k) return k end })

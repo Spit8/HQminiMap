@@ -2,7 +2,7 @@
  * Files GridLab writes for a capture:
  *   - one cutscene per pitch, in the installed mod (content/hqminimap/cutscenes/) — the game
  *     re-reads cutscene files at each playCutscene;
- *   - the plan, as a userdata table (<UD>/hqminimap/capture_plan.lua) that the mod re-reads at
+ *   - the plan, as a userdata table (<UD>/towns_industries/hqminimap_capture_plan.lua) that the mod re-reads at
  *     each scan with app.loadUserdata (ug_require would keep a stale copy until reload).
  * Plan and cutscenes are always written together and carry the same planStamp. Pure.
  */
@@ -12,7 +12,7 @@ import {
   captureTiming, cutsceneFileName, NADIR_PITCH, renderCutscene, renderPlan, timingIssue, type TimingIssue,
 } from "./plan";
 
-/** Userdata file name of the plan (<UD>/hqminimap/<name>.lua). */
+/** Userdata file name of the plan (<UD>/towns_industries/hqminimap_<name>.lua). */
 export const CAPTURE_PLAN_NAME = "capture_plan";
 
 export interface ModFiles {

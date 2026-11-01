@@ -1,6 +1,6 @@
 /**
  * Live game data (mod export) for the Visualiser + the request the app writes back:
- * cadences (Settings) and commands (teleport). Files: <UD>/hqminimap/live_*.lua.
+ * cadences (Settings) and commands (teleport). Files: <UD>/towns_industries/hqminimap_live_*.lua.
  */
 import {
   clampInterval, DEFAULT_INTERVALS, LIVE_FORMAT, LIVE_KINDS, parseHistory, parseLive, parseRoutes, parseStats, parseStatus, parseStocks,
@@ -10,8 +10,8 @@ import {
 } from "$lib/core/live";
 import { buildRoutes, routeParts, type Pt, type RouteParts } from "$lib/core/routes";
 import { townOutline } from "$lib/core/towns";
-import { ensureDir, fileStat, joinPath, readText, writeText } from "$lib/platform/fsx";
-import type { GamePaths } from "$lib/platform/paths";
+import { ensureDir, fileStat, readText, removeFile, writeText } from "$lib/platform/fsx";
+import { legacyExportFile, sharedFile, type GamePaths } from "$lib/platform/paths";
 
 import { perf } from "./perf.svelte";
 const LS_SETTINGS = "hq.live";
@@ -204,8 +204,10 @@ class LiveState {
     if (cmd) this.lastCmd = { ...cmd, at: Math.floor(Date.now() / 1000) };
     const req: LiveRequest = { enabled: this.settings.enabled, intervals: this.settings.intervals, cmd: this.lastCmd };
     try {
-      await ensureDir(p.exportDir);
-      await writeText(joinPath(p.exportDir, "live_request.lua"), renderRequest(req));
+      await ensureDir(p.sharedDir);
+      await writeText(sharedFile(p, "live_request"), renderRequest(req));
+      // The pre-1.0.1 request: the game no longer lets the mod read it.
+      await removeFile(legacyExportFile(p, "live_request"));
     } catch (err) {
       console.warn("live_request", err);
     }
@@ -228,7 +230,7 @@ class LiveState {
     const apply: (() => void)[] = [];
     try {
       for (const kind of LIVE_KINDS) {
-        const path = joinPath(p.exportDir, `live_${kind}.lua`);
+        const path = sharedFile(p, `live_${kind}`);
         try {
           if (!(await this.changed(path))) continue;
           const text = await readText(path);
@@ -291,7 +293,7 @@ class LiveState {
           this.mtimes.delete(path);
         }
       }
-      const statusPath = joinPath(p.exportDir, "live_status.lua");
+      const statusPath = sharedFile(p, "live_status");
       const statusStat = await fileStat(statusPath);
       if (statusStat && this.mtimes.get(statusPath) !== statusStat.mtimeMs) {
         try {

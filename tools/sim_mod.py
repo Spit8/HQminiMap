@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline simulation of the HQminiMap mod (lupa): export + full capture against a stubbed TF3 API.
 
-Serves a capture plan through app.loadUserdata (as the app writes it: capture_plan.lua) and plays
+Serves a capture plan through app.loadUserdata (as the app writes it: towns_industries/hqminimap_capture_plan.lua) and plays
 its cutscene frame by frame at 60 fps; checks one screenshot per tile in capture order, lighting
 restored, capture_index written; then runs the export. --short N plays a cutscene of N tiles only
 (plan/cutscene mismatch): the capture must end in an explicit error.
@@ -73,13 +73,21 @@ api = {
   cmd = setmetatable({ sendCommand = function(c) SIM.cmds[#SIM.cmds + 1] = c end },
     { __index = function(_, k) return function(...) return { k, ... } end end }),
 }
+-- Game build 40423: a mod may only use these userdata folders, the others throw.
+local ALLOWED = { towns_industries = true, heightmaps = true, mod_presets = true }
+local function shared(d, n)
+  if not ALLOWED[d] then error("The directory you trying to access is not available or invalid") end
+  assert(n:sub(1, 10) == "hqminimap_", "shared file without the hqminimap_ prefix: " .. n)
+  return n:sub(11)
+end
 app = {
-  saveUserdata = function(dir, name, tbl) SIM.saves[dir .. "/" .. name] = tbl end,
+  saveUserdata = function(dir, name, tbl) SIM.saves[shared(dir, name)] = tbl end,
   removeUserdata = noop,
   -- Re-read at each call (like the game); only the capture plan exists in this simulation.
   loadUserdata = function(dir, name)
-    if dir == "hqminimap" and name == "capture_plan" then SIM.planLoads = (SIM.planLoads or 0) + 1; return PLAN end
-    if dir == "hqminimap" and name == "live_request" then return REQUEST end
+    name = shared(dir, name)
+    if name == "capture_plan" then SIM.planLoads = (SIM.planLoads or 0) + 1; return PLAN end
+    if name == "live_request" then return REQUEST end
     return nil
   end,
   getUserDataFolder = function() return "C:/UD" end,
@@ -126,7 +134,7 @@ end
         while (sim.wall or 0) < end:
             sim.btnStep()
             sim.wall = (sim.wall or 0) + 1 / fps
-        assert not capture0.isBusy() and sim.saves["hqminimap/live_status"].cmd.error == "stale", "stale scan ran"
+        assert not capture0.isBusy() and sim.saves["live_status"].cmd.error == "stale", "stale scan ran"
     print("  stale scan commands dropped")
     sim.planLoads = 0  # the idle pump re-read the plan meanwhile
     rt.execute('REQUEST = { cmd = { seq = 3, action = "scan", at = 1800000000 } }')
@@ -142,7 +150,7 @@ end
         assert sim.t is not None, "cutscene did not start"
         sim.t = float(rt.eval("PLAN.segDur"))
         sim.btnStep()
-        idx = sim.saves["hqminimap/capture_index"]
+        idx = sim.saves["capture_index"]
         print(f"  skipped: busy={capture.isBusy()} error={idx.error}")
         assert not capture.isBusy() and idx.error and expect("err_skipped") in idx.error, idx.error
         print("OK")
@@ -156,11 +164,11 @@ end
         sim.wall = (sim.wall or 0) + 1 / fps
         if sim.t is not None:
             sim.t = sim.t + 1 / fps
-    ls = sim.saves["hqminimap/live_status"]
+    ls = sim.saves["live_status"]
     print(f"  scan command: seq={ls.cmd.seq} ok={ls.cmd.ok} error={ls.cmd.error}")
     assert ls.cmd.seq == 3 and ls.cmd.ok
     n = int(rt.eval("PLAN.nX * PLAN.nY * PLAN.pitchCount"))
-    idx = sim.saves["hqminimap/capture_index"]
+    idx = sim.saves["capture_index"]
     tiles = [idx.tiles[i] for i in range(1, len(idx.tiles) + 1)]
     print(f"capture: frames={frames} shots={sim.shots}/{n} index.shots={idx.shotsTaken} error={idx.error}")
     print(f"  status='{status.old(status)}' progress={progress.old(progress)} played={sim.played}")
@@ -177,8 +185,8 @@ end
         return
     assert sim.shots == n and order == exp and idx.error is None and len(st) == n and sim.planLoads == 1
     h.onExport()
-    m = sim.saves["hqminimap/map"]
-    hm = sim.saves["hqminimap/heightmap"]
+    m = sim.saves["map"]
+    hm = sim.saves["heightmap"]
     print(f"export: status='{status.old(status)}' map.bounds={m.bounds.width}x{m.bounds.height} cells={len(m.terrain.cells)} "
           f"heightmap n={hm.n} row1[1]={hm.rows[1][1]} exportedAt={m.exportedAt}")
     print("OK")

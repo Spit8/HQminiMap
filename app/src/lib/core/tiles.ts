@@ -133,6 +133,15 @@ export function matchShots<T extends ShotFile>(files: T[], shotTimes: number[], 
   return { matches, certainty, extras };
 }
 
+/**
+ * Screenshots the game did not write, once the scan has settled: shots requested by the mod minus
+ * the files of the scan's span (tiles + extras). Since game build 40423 the game writes at most one
+ * screenshot every ~2.5 s and silently drops the requests in between (HQ-052).
+ */
+export function droppedShots(shotsRequested: number, filesWritten: number): number {
+  return Math.max(0, shotsRequested - filesWritten);
+}
+
 /** Latest a shot's file may be written after the shot (big PNGs), s: sanity check of the counter pairing. */
 export const COUNTER_MAX_LAG_SEC = 6;
 
