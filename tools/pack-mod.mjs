@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
-import { RUNTIME_FILES, writeContentJson } from "./content-list.mjs";
+import { writeContentJson } from "./content-list.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "mod");
@@ -18,12 +18,11 @@ const outIdx = process.argv.indexOf("--out");
 const outDir = outIdx > 0 ? process.argv[outIdx + 1] : join(root, "dist");
 const version = JSON.parse(readFileSync(join(root, "app", "package.json"), "utf8")).version;
 
-/** Written by the app at run time (or the Mod Hub link), never shipped — except the placeholder
- *  cutscenes _content.json lists. */
+/** The Mod Hub link, logs, and files older app versions wrote into the mod (cutscene scan): never shipped. */
 const skip = (rel) =>
   rel === "_metadata/mod.io_fileid.txt" ||
   rel === "content/hqminimap/mosaic_plan.lua" || rel.endsWith(".log") ||
-  (rel.startsWith("content/hqminimap/cutscenes/") && !RUNTIME_FILES.includes(rel.slice("content/".length)));
+  rel.startsWith("content/hqminimap/cutscenes/");
 
 if (writeContentJson(src)) console.log("mod/_content.json updated");
 

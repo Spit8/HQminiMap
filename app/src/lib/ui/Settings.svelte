@@ -25,7 +25,8 @@
   });
 
   const folders = $derived(app.paths ? ([
-    ["settings.exports", app.paths.sharedDir], ["settings.screenshots", app.paths.screenshots], ["settings.runs", app.paths.runsDir],
+    ["settings.exports", app.paths.sharedDir], ["settings.keyframes", app.paths.keyframesDir],
+    ["settings.recordings", app.paths.recordingsDir], ["settings.runs", app.paths.runsDir],
   ] as const) : []);
 
   async function pickUserdata(): Promise<void> {

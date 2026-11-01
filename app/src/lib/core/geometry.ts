@@ -30,23 +30,18 @@ export interface MosaicConfig {
   STEP_SCALE_Y: number;
   SEAM_MODE: SeamMode;
   COVER_MARGIN_M: number;
+  /**
+   * Outer images reach orthoPad() + edgeMargin() beyond the map edges (default: the ortho shows a
+   * band past the edge, HQ-061); false: exactly to them (reference generator).
+   */
+  EDGE_MARGIN?: boolean;
   CAPTURE_TIME_SEC: number;
   CAPTURE_DAY_OF_YEAR: number;
   CAPTURE_LATITUDE: number;
   screenW: number;
   screenH: number;
-  /** Capture timing (s), optional: plan.ts constants when absent (see CAPTURE_PRESETS). */
-  SEG_DUR?: number;
-  SHOT_OFFSET?: number;
-  ENV_SETTLE_SEC?: number;
-  /** Name of the timing preset (traced in the plan). */
-  SPEED_PRESET?: string;
-  /** Screen size follows the game's latest screenshot (default); false once chosen by hand. */
-  SCREEN_AUTO?: boolean;
-  /** Last game resolution read from a screenshot or a capture tile (kept when none is readable). */
-  SCREEN_DETECTED?: { w: number; h: number; at: number };
-  /** GridLab capture mode (core/modes.ts): its settings are solved for the map; "custom" when set by hand. */
-  MODE?: "simple" | "x4" | "x16" | "x64" | "custom";
+  /** GridLab quality level (core/modes.ts): its settings are solved for the map; "custom" when set by hand. */
+  MODE?: "low" | "medium" | "high" | "veryhigh" | "ultra" | "custom";
 }
 
 export const DEFAULT_CONFIG: MosaicConfig = {
@@ -63,7 +58,7 @@ export const DEFAULT_CONFIG: MosaicConfig = {
   CAPTURE_TIME_SEC: 36000,
   CAPTURE_DAY_OF_YEAR: 171,
   CAPTURE_LATITUDE: 0,
-  screenW: 2560,
+  screenW: 1920,
   screenH: 1080,
 };
 
@@ -237,6 +232,17 @@ export function solveSeams(n: number, mapC: number, zRef: number, zEye: number, 
 }
 
 /** Worst uncovered distance (m) at both map edges of one axis; <= 0 means covered. */
+/** Margin (m) the outer images must reach beyond each map edge: 1 % of their footprint, 30 m at least. */
+export const EDGE_MARGIN_MIN_M = 30;
+export const edgeMargin = (footprint: number) => Math.max(EDGE_MARGIN_MIN_M, 0.01 * footprint);
+
+/**
+ * Band (m) the ortho shows past each map edge, the void beyond the limit in view: nothing of the map
+ * is cut (HQ-061). 2 % of the map's longer side, 200 m at least (287 m on a 14.3 km map).
+ */
+export const ORTHO_PAD_MIN_M = 200;
+export const orthoPad = (mapW: number, mapH: number) => Math.max(ORTHO_PAD_MIN_M, 0.02 * Math.max(mapW, mapH));
+
 export function edgeDeficit(cs: number[], lo: number, hi: number, zEye: number, tanHalf: number,
   stripMax: (a: number, b: number) => number): number {
   let worst = -Infinity;
@@ -298,6 +304,8 @@ export interface Mosaic {
   stepY: number;
   sunZenith: number;
   maxView: number;
+  /** Band the images cover past the map edges (m): written to the plan, the ortho shows it. */
+  orthoPad: number;
 }
 
 function boundsOf(hm: Heightmap): Bounds {
@@ -311,16 +319,30 @@ function boundsOf(hm: Heightmap): Bounds {
  * Whole lattice for a config: seam heights, centres, overlaps, coverage deficits, minimal grid.
  * Without terrain, seams fall back to zRef (constant mode).
  */
+/** Median height and seam sampler of a heightmap, built once per heightmap (computeMosaic is called in loops). */
+const terrainCache = new WeakMap<Heightmap, { zRef: number; sampler: SeamSampler }>();
+function terrainOf(hm: Heightmap): { zRef: number; sampler: SeamSampler } {
+  let t = terrainCache.get(hm);
+  if (!t) {
+    const zRef = median(hm.data);
+    t = { zRef, sampler: new SeamSampler(hm, zRef) };
+    terrainCache.set(hm, t);
+  }
+  return t;
+}
+
 export function computeMosaic(cfg: MosaicConfig, hm: Heightmap | null,
-  opts: { zRef?: number; bounds?: Bounds } = {}): Mosaic {
+  opts: { zRef?: number; bounds?: Bounds; lite?: boolean } = {}): Mosaic {
   const W = cfg.screenW, H = cfg.screenH;
   const key = fovKey(cfg.FOV_V_DEG);
-  const zRef = Number.isFinite(opts.zRef) ? (opts.zRef as number) : hm ? median(hm.data) : 0;
+  const own = Number.isFinite(opts.zRef);
+  const terrain = hm && !own ? terrainOf(hm) : null;
+  const zRef = own ? (opts.zRef as number) : terrain ? terrain.zRef : 0;
   const geo = pinhole(key, cfg.FOV_SCALE, cfg.PIXEL_ASPECT, cfg.Z_EYE, zRef, W, H);
   const bounds = hm ? boundsOf(hm) : opts.bounds;
   if (!bounds) throw new Error("computeMosaic: terrain or bounds required");
   const mapCx = 0.5 * (bounds.minX + bounds.maxX), mapCy = 0.5 * (bounds.minY + bounds.maxY);
-  const sampler = hm ? new SeamSampler(hm, zRef) : null;
+  const sampler = terrain ? terrain.sampler : hm ? new SeamSampler(hm, zRef) : null;
   const margin = cfg.COVER_MARGIN_M || 0;
 
   const seamsFor = (nx: number, ny: number): { zx: number[]; zy: number[]; mode: SeamMode } => {
@@ -340,22 +362,27 @@ export function computeMosaic(cfg: MosaicConfig, hm: Heightmap | null,
       mode: cfg.SEAM_MODE,
     };
   };
+  const band = cfg.EDGE_MARGIN === false ? 0 : orthoPad(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
   const deficits = (nx: number, ny: number): [number, number] => {
     const s = seamsFor(nx, ny);
     const cx = axisCenters(mapCx, s.zx, cfg.Z_EYE, geo.tanV, cfg.STEP_SCALE_X);
     const cy = axisCenters(mapCy, s.zy, cfg.Z_EYE, geo.tanH, cfg.STEP_SCALE_Y);
     const fx = sampler ? (a: number, b: number) => sampler.maxXRange(a, b) : () => zRef;
     const fy = sampler ? (a: number, b: number) => sampler.maxYRange(a, b) : () => zRef;
+    // Map edges covered with a margin (the tight solvers otherwise stop exactly at the edge, and the
+    // coarse heightmap or rounding then leaves a sliver uncovered).
+    const pad = band;
+    const mX = cfg.EDGE_MARGIN === false ? 0 : pad + edgeMargin(geo.viewX), mY = cfg.EDGE_MARGIN === false ? 0 : pad + edgeMargin(geo.viewY);
     return [
-      edgeDeficit(cx, bounds.minX, bounds.maxX, cfg.Z_EYE, geo.tanV, fx),
-      edgeDeficit(cy, bounds.minY, bounds.maxY, cfg.Z_EYE, geo.tanH, fy),
+      edgeDeficit(cx, bounds.minX - mX, bounds.maxX + mX, cfg.Z_EYE, geo.tanV, fx),
+      edgeDeficit(cy, bounds.minY - mY, bounds.maxY + mY, cfg.Z_EYE, geo.tanH, fy),
     ];
   };
 
   const nX = cfg.GRID_NX, nY = cfg.GRID_NY;
   const [dx, dy] = deficits(nX, nY);
   let minGrid: Mosaic["minGrid"] = null;
-  if (dx > 0 || dy > 0) {
+  if ((dx > 0 || dy > 0) && !opts.lite) {
     let needX = nX, needY = nY;
     while (deficits(needX, nY)[0] > 0 && needX < MAX_GRID) needX++;
     while (deficits(nX, needY)[1] > 0 && needY < MAX_GRID) needY++;
@@ -363,9 +390,12 @@ export function computeMosaic(cfg: MosaicConfig, hm: Heightmap | null,
   }
   // Smallest grid covering the map, whatever the current one (each axis on its own: the X
   // deficit only depends on nX, the Y deficit on nY).
-  let bestX = 1, bestY = 1;
-  while (deficits(bestX, nY)[0] > 0 && bestX < MAX_GRID) bestX++;
-  while (deficits(nX, bestY)[1] > 0 && bestY < MAX_GRID) bestY++;
+  // lite: the caller only needs this grid's coverage (solvers): skipped, bestGrid is the grid itself.
+  let bestX = opts.lite ? nX : 1, bestY = opts.lite ? nY : 1;
+  if (!opts.lite) {
+    while (deficits(bestX, nY)[0] > 0 && bestX < MAX_GRID) bestX++;
+    while (deficits(nX, bestY)[1] > 0 && bestY < MAX_GRID) bestY++;
+  }
   const bestGrid = { nX: bestX, nY: bestY };
   const s = seamsFor(nX, nY);
   const cx = axisCenters(mapCx, s.zx, cfg.Z_EYE, geo.tanV, cfg.STEP_SCALE_X);
@@ -377,7 +407,7 @@ export function computeMosaic(cfg: MosaicConfig, hm: Heightmap | null,
     cx, cy, centers,
     overlapX: cx.slice(0, -1).map((c, k) => 100 * (1 - (c - cx[k + 1]) / geo.viewX)),
     overlapY: cy.slice(0, -1).map((c, k) => 100 * (1 - (c - cy[k + 1]) / geo.viewY)),
-    deficitX: dx, deficitY: dy, covered: !(dx > 0 || dy > 0), minGrid, bestGrid,
+    deficitX: dx, deficitY: dy, covered: !(dx > 0 || dy > 0), minGrid, bestGrid, orthoPad: band,
     stepX: nX > 1 ? (cx[0] - cx[nX - 1]) / (nX - 1) : geo.viewX * cfg.STEP_SCALE_X,
     stepY: nY > 1 ? (cy[0] - cy[nY - 1]) / (nY - 1) : geo.viewY * cfg.STEP_SCALE_Y,
     sunZenith: sunZenithDeg(cfg.CAPTURE_TIME_SEC, cfg.CAPTURE_DAY_OF_YEAR, cfg.CAPTURE_LATITUDE || 0),

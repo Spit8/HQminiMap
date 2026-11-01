@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { computeMosaic, DEFAULT_CONFIG, type MosaicConfig } from "../src/lib/core/geometry";
 import { parseHeightmap, parsePlan, terrainSourceLabel } from "../src/lib/core/lua";
-import { modFiles, planSignature } from "../src/lib/core/modwriter";
+import { modFiles, planSignature, writeIssue } from "../src/lib/core/modwriter";
 import {
-  CAPTURE_PRESETS, captureDurationSec, captureTiming, renderCutscene, renderPlan, timingIssue,
+  CAMTOOL_FPS, captureDurationSec, fixSequence, KEY_HOLD_SEC, MAX_SCAN_IMAGES, renderFixKeyframes, renderKeyframes, renderPlan,
+  frameSlot, holdFrames, MAX_SCAN_PATHS, maxScanTiles, maxTotalTiles, scanSequences, seqTile,
 } from "../src/lib/core/plan";
 import { fmtF, fmtG } from "../src/lib/core/pyfmt";
 
@@ -24,13 +25,25 @@ interface Golden {
   deficitY: number;
   minGrid: [number, number] | null;
   plan: string;
-  cutscene: string;
+  cutscene?: string;
 }
 
-/** Comment lines carry the generator name: compare everything else. */
-const code = (s: string) => s.split("\n").filter((l) => !l.startsWith("--")).join("\n");
-/** Timing the reference generator used (1 s per tile; the app now defaults to 3 s, HQ-052). */
-const REF_TIMING = { SEG_DUR: 1, SHOT_OFFSET: 0.25 };
+/**
+ * Comment lines carry the generator name: compare everything else. The reference plan's screenshot
+ * timings and cutscene path are gone since the Camera Tool scan (HQ-053), and the sequences are
+ * new, as is the band past the map edges (HQ-061): the geometry lines are compared.
+ */
+const DROPPED = /^M\.(segDur|shotOffset|holdEps|transit|envSettleSec|speedPreset|cutscenePathPrefix|orthoPad) = /;
+const code = (s: string) => {
+  const out: string[] = [];
+  let inSeq = false;
+  for (const l of s.split("\n")) {
+    if (l === "M.sequences = {") inSeq = true;
+    else if (inSeq) inSeq = l !== "}";
+    else if (!l.startsWith("--") && !DROPPED.test(l)) out.push(l);
+  }
+  return out.join("\n");
+};
 
 function suite(label: string, goldenFile: string, terrainDir: string) {
   const gPath = join(FIX, goldenFile);
@@ -42,7 +55,7 @@ function suite(label: string, goldenFile: string, terrainDir: string) {
     for (const g of goldens) {
       it(g.name, () => {
         expect(hm).not.toBeNull();
-        const cfg: MosaicConfig = { ...DEFAULT_CONFIG, ...REF_TIMING, ...(g.config as Partial<MosaicConfig>) };
+        const cfg: MosaicConfig = { ...DEFAULT_CONFIG, EDGE_MARGIN: false, ...(g.config as Partial<MosaicConfig>) };
         const mo = computeMosaic(cfg, hm);
         expect(mo.zRef).toBe(g.zRef);
         expect(terrainSourceLabel(hm!)).toBe(g.terrainSource);
@@ -65,7 +78,6 @@ function suite(label: string, goldenFile: string, terrainDir: string) {
         if (mo.minGrid) expect(b).toEqual(mo.minGrid);
         const meta = { terrainSource: terrainSourceLabel(hm!) };
         expect(code(renderPlan(mo, meta))).toBe(code(g.plan));
-        expect(code(renderCutscene(mo))).toBe(code(g.cutscene));
       });
     }
   });
@@ -77,7 +89,7 @@ suite("real map, local only", "golden_real.json", "real");
 describe("capture plan as userdata", () => {
   const goldens: Golden[] = JSON.parse(readFileSync(join(FIX, "golden_synthetic.json"), "utf8"));
   const hm = parseHeightmap(readFileSync(join(FIX, "synthetic", "heightmap.lua"), "utf8"))!;
-  const mo = computeMosaic({ ...DEFAULT_CONFIG, ...REF_TIMING, ...(goldens[0].config as Partial<MosaicConfig>) }, hm);
+  const mo = computeMosaic({ ...DEFAULT_CONFIG, EDGE_MARGIN: false, ...(goldens[0].config as Partial<MosaicConfig>) }, hm);
 
   it("wraps the reference plan in data() with its stamp, readable by parsePlan", () => {
     const text = modFiles(mo, hm, 1_800_000_123).plan;
@@ -96,33 +108,109 @@ describe("capture plan as userdata", () => {
   });
 });
 
-describe("capture timing", () => {
+describe("Camera Tool paths", () => {
   const hm = parseHeightmap(readFileSync(join(FIX, "synthetic", "heightmap.lua"), "utf8"))!;
   const base = { ...DEFAULT_CONFIG, Z_EYE: 3000, FOV_V_DEG: 10, GRID_NX: 3, GRID_NY: 2 };
 
-  it("uses the preset timings in the cutscene keys and the plan", () => {
-    const t = CAPTURE_PRESETS.fastest;
-    const mo = computeMosaic({ ...base, SEG_DUR: t.segDur, SHOT_OFFSET: t.shotOffset, ENV_SETTLE_SEC: t.envSettleSec, SPEED_PRESET: "fastest" }, hm);
-    const times = [...renderCutscene(mo).matchAll(/time=([\d.]+)/g)].map((m) => +m[1]);
-    // 4 keys per tile + final key; tile k holds on [k·0.25+0.02, k·0.25+0.18].
-    expect(times.length).toBe(6 * 4 + 1);
-    expect(times.slice(4, 8)).toEqual([0.25, 0.27, 0.43, 0.45]);
-    expect(times[times.length - 1]).toBe(1.5);
-    const plan = renderPlan(mo, { terrainSource: "heightmap_64" });
-    expect(plan).toContain("M.segDur = 0.25\n");
-    expect(plan).toContain("M.shotOffset = 0.12\n");
-    expect(plan).toContain("M.envSettleSec = 0.5\n");
-    expect(plan).toContain('M.speedPreset = "fastest"\n');
-    expect(captureDurationSec(captureTiming(mo.config), mo.centers.length)).toBe(0.5 + 6 * 0.25);
+  it("holds tile k still around frame k, t = (k+1)/fps (the tool never writes t = 0)", () => {
+    const mo = computeMosaic(base, hm);
+    const [seq] = scanSequences(mo.centers.length);
+    const text = renderKeyframes(mo, seq);
+    const keys = [...text.matchAll(/position = \{ ([-\d.]+), ([-\d.]+), ([-\d.]+), \}, roll = 0, speed = 1, time = ([\d.]+)/g)]
+      .map((m) => ({ x: +m[1], y: +m[2], z: +m[3], t: +m[4] }));
+    expect(keys.length).toBe(1 + 2 * mo.centers.length);
+    expect(keys[0].t).toBe(0);
+    mo.centers.forEach((c, k) => {
+      for (const key of [keys[1 + 2 * k], keys[2 + 2 * k]]) {
+        expect(Math.abs(key.x - c.x)).toBeLessThan(1e-3);
+        expect(Math.abs(key.y - c.y)).toBeLessThan(1e-3);
+        expect(key.z).toBe(3000);
+        expect(Math.abs(key.t - (k + 1) / CAMTOOL_FPS)).toBeLessThanOrEqual(KEY_HOLD_SEC + 1e-4);
+      }
+    });
+    // The Camera Tool's own save format (keyframes/<name>.lua).
+    expect(text).toContain("function data()\nreturn {\n\t\tcamera = {\n");
+    expect(text).toContain("\t\tenvironmentParams = { },");
+    expect(text).toContain("pitch = -14.13720000");
   });
 
-  it("validates the shot inside the still hold", () => {
-    for (const t of Object.values(CAPTURE_PRESETS)) expect(timingIssue(t)).toBeNull();
-    expect(timingIssue({ segDur: 0.04, shotOffset: 0.02, envSettleSec: 0 })?.kind).toBe("segTooShort");
-    // Short segments keep a still hold (margins scaled down): 0.1 s per tile, shot at 0.04 s.
-    expect(timingIssue({ segDur: 0.1, shotOffset: 0.04, envSettleSec: 2 })).toBeNull();
-    expect(timingIssue({ segDur: 0.5, shotOffset: 0.45, envSettleSec: 1 })?.kind).toBe("shotOutsideHold");
-    expect(timingIssue({ segDur: 0.5, shotOffset: 0.01, envSettleSec: 1 })?.kind).toBe("shotOutsideHold");
+  it("records a scan in paths of up to MAX_SCAN_IMAGES frames, refused beyond 3 paths", () => {
+    expect(scanSequences(18)).toEqual([{ name: "hqminimap_scan", first: 0, count: 18, fps: 30, hold: 1 }]);
+    // Always 30 FPS (what the Camera Tool records); bigger outputs hold each tile over more frames.
+    expect(scanSequences(18, 3840, 2160)[0]).toMatchObject({ fps: 30, hold: 2 });
+    expect(scanSequences(18, 7680, 4320)[0]).toMatchObject({ fps: 30, hold: 3 }); // no longer offered (HQ-059)
+    expect([maxScanTiles(1920, 1080), maxScanTiles(3840, 2160), maxScanTiles(7680, 4320)]).toEqual([299, 149, 99]);
+    // Frames of a held tile: any of them gives the tile (one skipped frame leaves the other).
+    const q = scanSequences(4, 3840, 2160)[0]!;
+    expect([0, 1, 2, 3, 7, 8].map((f) => frameSlot(q, f))).toEqual([0, 0, 1, 1, 3, null]);
+    expect(holdFrames(2560, 1440)).toBe(2);
+    expect(MAX_SCAN_IMAGES).toBe(299);
+    // 1920×1080: 299 tiles per path, 3 paths → refused beyond 897.
+    const big = computeMosaic({ ...base, screenW: 1920, screenH: 1080, Z_EYE: 12000, FOV_V_DEG: 60, GRID_NX: 30, GRID_NY: 30 }, hm);
+    expect(writeIssue(big)).toMatchObject({ kind: "images", n: 900, max: 897, paths: 3 });
+    expect(writeIssue(computeMosaic({ ...base, Z_EYE: 12000, FOV_V_DEG: 60 }, hm))).toBeNull();
+  });
+
+  it("writes the sequences into the plan, the paths with it", () => {
+    const mo = computeMosaic(base, hm);
+    const files = modFiles(mo, hm, 1_800_000_000);
+    expect(files.keyframes.map((k) => k.name)).toEqual(["hqminimap_scan"]);
+    expect(files.plan).toContain(`M.sequences = {\n\t[1] = { name = "hqminimap_scan", first = 0, count = 6, fps = 30, hold = ${holdFrames(mo.config.screenW, mo.config.screenH)} },\n}\n`);
+    expect(files.plan).not.toContain("M.segDur");
+    expect(parsePlan(files.plan)!.nX).toBe(3);
+  });
+
+  it("records the band past the map edges the images cover, for the ortho", async () => {
+    const { orthoPad } = await import("../src/lib/core/geometry");
+    const mo = computeMosaic(base, hm);
+    expect(mo.orthoPad).toBe(orthoPad(hm.width, hm.height));
+    expect(parsePlan(modFiles(mo, hm, 1_800_000_000).plan)!.orthoPad).toBeCloseTo(mo.orthoPad, 3);
+    expect(computeMosaic({ ...base, EDGE_MARGIN: false }, hm).orthoPad).toBe(0);
+  });
+
+  it("writes a catch-up path with only the missing tiles, from the run's own plan", () => {
+    const mo = computeMosaic(base, hm);
+    const plan = parsePlan(modFiles(mo, hm, 1_800_000_000).plan)!;
+    const seq = fixSequence([1, 4], 3840, 2160);
+    expect(seq).toMatchObject({ name: "hqminimap_scan_fix", count: 2, fps: 30, hold: 2, tiles: [1, 4] });
+    expect([0, 1].map((n) => seqTile(seq, n))).toEqual([1, 4]);
+    const text = renderFixKeyframes(plan, seq)!;
+    const keys = [...text.matchAll(/position = \{ ([-\d.]+), ([-\d.]+), [-\d.]+, \}, roll = 0, speed = 1, time = ([\d.]+)/g)]
+      .map((m) => ({ x: +m[1], y: +m[2], t: +m[3] }));
+    expect(keys.length).toBe(1 + 2 * 2);
+    expect(Math.abs(keys[1]!.x - mo.centers[1]!.x)).toBeLessThan(1e-3);
+    expect(Math.abs(keys[3]!.y - mo.centers[4]!.y)).toBeLessThan(1e-3);
+    // Tile slot 1 holds frames 2-3: from t = 3/30 to t = 4/30.
+    expect(Math.abs(keys[3]!.t - 3 / 30)).toBeLessThanOrEqual(KEY_HOLD_SEC + 1e-4);
+    expect(Math.abs(keys[4]!.t - 4 / 30)).toBeLessThanOrEqual(KEY_HOLD_SEC + 1e-4);
+  });
+
+  it("splits a big scan into up to 3 paths of equal slices, recorded one after the other", () => {
+    expect(MAX_SCAN_PATHS).toBe(3);
+    expect(scanSequences(149, 3840, 2160).map((q) => q.name)).toEqual(["hqminimap_scan"]);
+    const two = scanSequences(150, 3840, 2160);
+    expect(two.map(({ name, first, count }) => ({ name, first, count }))).toEqual([
+      { name: "hqminimap_scan_1", first: 0, count: 75 }, { name: "hqminimap_scan_2", first: 75, count: 75 }]);
+    expect(two.every((q) => q.hold === 2 && q.fps === 30)).toBe(true);
+    const three = scanSequences(447, 3840, 2160);
+    expect(three.map((q) => [q.first, q.count])).toEqual([[0, 149], [149, 149], [298, 149]]);
+    expect(maxTotalTiles(3840, 2160)).toBe(447);
+    expect(maxTotalTiles(1920, 1080)).toBe(897);
+  });
+
+  it("a path of a split scan starts at its own first tile", () => {
+    const mo = computeMosaic({ ...base, GRID_NX: 4, GRID_NY: 2 }, hm);
+    const q = { name: "hqminimap_scan_2", first: 4, count: 4, fps: 30, hold: 2 };
+    const text = renderKeyframes(mo, q);
+    const keys = [...text.matchAll(/position = \{ ([-\d.]+), ([-\d.]+), [-\d.]+, \}/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+    expect(Math.abs(keys[0]!.x - mo.centers[4]!.x)).toBeLessThan(1e-3);
+    expect(Math.abs(keys[0]!.y - mo.centers[4]!.y)).toBeLessThan(1e-3);
+    expect(keys.length).toBe(1 + 2 * 4);
+  });
+
+  it("estimates the export time from the frame size", () => {
+    expect(captureDurationSec(100, 1920, 1080)).toBeCloseTo(22);
+    expect(captureDurationSec(100, 3840, 2160)).toBeCloseTo(176); // 4× the pixels, 2 frames per tile
   });
 });
 

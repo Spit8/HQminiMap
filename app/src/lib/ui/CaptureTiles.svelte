@@ -7,6 +7,7 @@
   import { onDestroy } from "svelte";
   import { luaNum, parsePlan } from "$lib/core/lua";
   import { sameAspect } from "$lib/core/png";
+  import { orthoPad } from "$lib/core/geometry";
   import { t } from "$lib/i18n/index.svelte";
   import { joinPath, readBytes, readText } from "$lib/platform/fsx";
   import { lab } from "$lib/state/lab.svelte";
@@ -80,7 +81,9 @@
     if (stale()) return;
     const plan = text ? parsePlan(text) : null;
     const w = hmText ? luaNum(hmText, "width") : NaN, h = hmText ? luaNum(hmText, "height") : NaN;
-    lab.extent = Number.isFinite(w) && Number.isFinite(h) ? { x: w, y: h } : null;
+    // The ortho covers the map plus its band past the edges (HQ-061).
+    const pad = plan?.orthoPad ?? orthoPad(w, h);
+    lab.extent = Number.isFinite(w) && Number.isFinite(h) ? { x: w + 2 * pad, y: h + 2 * pad } : null;
     if (!plan) {
       lab.plan = null;
       lab.planState = "missing";
@@ -105,7 +108,7 @@
     for (let seq = 1; seq <= run.nX * run.nY; seq++) {
       if (next[seq]) continue;
       try {
-        next[seq] = await makeThumb(await readBytes(joinPath(run.dir, tileFileName(seq))));
+        next[seq] = await makeThumb(await readBytes(joinPath(run.dir, tileFileName(seq, 1, run.tileExt))));
         if (stale()) break;
       } catch {
         /* not collected yet */
@@ -137,8 +140,7 @@
   </div>
 
   {#if selected}
-    {#if selected.dropped}<p class="err">{t("tiles.dropped", { n: selected.dropped, shots: selected.dropped + selected.collected + (selected.extras ?? 0) })}</p>{/if}
-    {#if selected.extras}<p class="warn">{t("tiles.extras", { n: selected.extras })}</p>{/if}
+    {#if selected.incomplete}<p class="err">{t("tiles.sequenceIncomplete", { name: selected.incomplete.name, got: selected.incomplete.got, count: selected.incomplete.count })}</p>{/if}
     {#if selected.error}<p class="err">{t("tiles.modError", { error: selected.error })}</p>{/if}
     {#if lab.planState === "missing"}
       <p class="err">{t("tiles.planMissing", { path: joinPath(selected.dir, "mosaic_plan.lua") })}</p>

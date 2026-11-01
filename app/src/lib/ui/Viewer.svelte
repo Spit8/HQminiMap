@@ -15,6 +15,7 @@
   import { app } from "$lib/state/app.svelte";
   import { live } from "$lib/state/live.svelte";
   import { PYRAMID_VERSION, type PyramidJson } from "$lib/state/orthoExport";
+  import { fmtBytes } from "$lib/state/orthoSpeed";
   import { runLabel, runs } from "$lib/state/runs.svelte";
   import { viewerFilters as vf } from "$lib/state/viewerFilters.svelte";
   import FeatureCard from "./viewer/FeatureCard.svelte";
@@ -24,7 +25,7 @@
   import { createLiveLayers, rgb, toMap, toWorld, type FeatureInfo, type Frame } from "./viewer/layers";
   import { insideRings } from "$lib/core/towns";
   import { TrackIndex, uncovered } from "$lib/core/routes";
-  import { autoAdjust, NEUTRAL, RANGES, type ImageAdjust } from "$lib/core/imageAdjust";
+  import { autoAdjust, contrastFromSlider, NEUTRAL, RANGES, sliderFromContrast, type ImageAdjust } from "$lib/core/imageAdjust";
   import { perf } from "$lib/state/perf.svelte";
   import { mapStyle } from "$lib/state/mapStyle.svelte";
   import { parseHeightmap, type Heightmap } from "$lib/core/lua";
@@ -59,7 +60,16 @@
   let frame = $state<Frame | null>(null);
   let cursor = $state<{ x: number; y: number } | null>(null);
   let errorKey = $state<MessageKey | null>(null);
-  let rotationDeg = $state(0);
+  /** Map orientation, remembered across sessions (the last one the player used). */
+  const LS_ROTATION = "hq.viewerRotation";
+  let rotationDeg = $state((() => {
+    try {
+      const v = Number(localStorage.getItem(LS_ROTATION));
+      return Number.isFinite(v) ? v : 0;
+    } catch {
+      return 0;
+    }
+  })());
   let zoomFactor = $state<number | null>(null);
   let selected = $state<FeatureInfo | null>(null);
   /** The OL map exists (created in onMount). */
@@ -304,7 +314,14 @@
     if (!map) return;
     frame = f;
     map.setView(view);
-    view.on("change:rotation", () => (rotationDeg = Math.round((view.getRotation() * 180) / Math.PI) % 360));
+    view.on("change:rotation", () => {
+      rotationDeg = Math.round((view.getRotation() * 180) / Math.PI) % 360;
+      try {
+        localStorage.setItem(LS_ROTATION, String(rotationDeg));
+      } catch {
+        /* storage unavailable */
+      }
+    });
     view.on("change:resolution", () => {
       const r = view.getResolution();
       zoomFactor = r && info ? info.gsd / r : null;
@@ -924,10 +941,15 @@
 
   const fmtZoom = (f: number) => (f >= 1 ? `×${Math.round(f)}` : `1/${Math.round(1 / f)}`);
   const hasView = $derived(!!current || dataOnly);
-  /** Shown at the bottom of the layer panel: ortho size and resolution (or map size), current zoom. */
+  const viewInfoTitle = $derived(info ? `${fmtNum(info.width)} × ${fmtNum(info.height)} px` : undefined);
+  /** Shown at the bottom of the layer panel: ortho weight on disk and resolution (or map size), current zoom. */
   const viewInfo = $derived.by(() => {
     const zoom = zoomFactor ? ` · ${fmtZoom(zoomFactor)}` : "";
-    if (info) return t("viewer.info", { w: fmtNum(info.width), h: fmtNum(info.height), gsd: info.gsd.toFixed(2) }) + zoom;
+    if (info) {
+      // Pyramids before 1.0 do not record their weight: the pixel size instead.
+      const size = info.bytes ? fmtBytes(info.bytes) : `${fmtNum(info.width)}×${fmtNum(info.height)} px`;
+      return t("viewer.info", { size, gsd: info.gsd.toFixed(2) }) + zoom;
+    }
     const b = app.map?.bounds;
     return b ? t("viewer.mapSize", { w: fmtNum(b.width / 1000, 1), h: fmtNum(b.height / 1000, 1) }) : "";
   });
@@ -941,8 +963,14 @@
         <div class="pop">
           {#each ["brightness", "contrast", "saturation", "gamma"] as const as k (k)}
             <label class="slider"><span class="sl"><span>{t(`image.${k}`)}</span><span class="mono">{imageAdjust[k].toFixed(2)}</span></span>
-              <input type="range" min={RANGES[k].min} max={RANGES[k].max} step={RANGES[k].step} value={imageAdjust[k]}
-                oninput={(e) => setImage(k, Number((e.target as HTMLInputElement).value))} /></label>
+              {#if k === "contrast"}
+                <!-- Square scale above neutral: fine steps near 0, up to nearly black and white. -->
+                <input type="range" min="-1" max="1" step="0.005" value={sliderFromContrast(imageAdjust.contrast)}
+                  oninput={(e) => setImage(k, Math.round(contrastFromSlider(Number((e.target as HTMLInputElement).value)) * 100) / 100)} />
+              {:else}
+                <input type="range" min={RANGES[k].min} max={RANGES[k].max} step={RANGES[k].step} value={imageAdjust[k]}
+                  oninput={(e) => setImage(k, Number((e.target as HTMLInputElement).value))} />
+              {/if}</label>
           {/each}
           <div class="prow">
             <button class:on={imageAuto} onclick={() => current && void computeAuto(current)}>{t("image.auto")}</button>
@@ -1013,7 +1041,7 @@
     <div class="map" class:plain={plainBackground} bind:this={target}></div>
     {#if hasView}
       {#if vf.panelOpen}
-        <LayersPanel {all} {shown} {reliefInfo} hasOrtho={!!current} {viewInfo} hasRelief={!!(app.map || runHm?.hm)} names={nameOf} selectedKey={selected ? `${selected.layer}:${selected.id}` : null} onselect={selectKey} />
+        <LayersPanel {all} {shown} {reliefInfo} hasOrtho={!!current} {viewInfo} {viewInfoTitle} hasRelief={!!(app.map || runHm?.hm)} names={nameOf} selectedKey={selected ? `${selected.layer}:${selected.id}` : null} onselect={selectKey} />
       {:else}
         <button class="open-panel" title={t("lp.showPanel")} onclick={() => vf.setPanel(true)}>☰ {t("lp.title")}</button>
       {/if}

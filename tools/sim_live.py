@@ -302,10 +302,10 @@ print = function() end
     print("heightmap calls during live jobs:", hmap)
     assert hmap == 0, hmap
     before = int(g.WRITES["live_vehicles"])
-    rt.execute('ug_require("hqminimap::/hqminimap/capture.lua").isBusy = function() return true end')
+    rt.execute('ug_require("hqminimap::/hqminimap/lighting.lua").isOn = function() return true end')
     run(5)
     assert int(g.WRITES["live_vehicles"]) == before, (before, int(g.WRITES["live_vehicles"]))
-    print("live jobs suspended while a scan runs")
+    print("live jobs suspended while the scan lighting is on")
     print("OK")
 
 

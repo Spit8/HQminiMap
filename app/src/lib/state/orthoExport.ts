@@ -4,9 +4,9 @@
  * Outputs go to pyramid.tmp/ first and replace pyramid/ only once complete, so a cancelled or
  * failed export never damages the previous ortho.
  */
-import { pngSize, sameAspect } from "$lib/core/png";
+import { imageSize, sameAspect } from "$lib/core/png";
 import { parseHeightmap, parsePlan, type PlanInfo } from "$lib/core/lua";
-import type { Interp } from "$lib/core/ortho";
+import { paddedExtent, type Interp } from "$lib/core/ortho";
 import { ensureDir, joinPath, readBytes, readText, removeDir, renamePath, writeBytes, writeText } from "$lib/platform/fsx";
 import type { RunMeta } from "./runs.svelte";
 
@@ -48,11 +48,11 @@ export async function loadRunInputs(run: RunMeta): Promise<{ plan: PlanInfo; tex
   return { plan, text, hmText };
 }
 
-/** Size of the first readable capture of a run (PNG header), or null. */
+/** Size of the first readable capture of a run (PNG or TGA header), or null. */
 export async function captureSize(run: RunMeta): Promise<{ width: number; height: number } | null> {
   for (let seq = 1; seq <= Math.min(run.nX * run.nY, 5); seq++) {
     try {
-      const size = pngSize(await readBytes(joinPath(run.dir, tileFileName(seq))));
+      const size = imageSize(await readBytes(joinPath(run.dir, tileFileName(seq, 1, run.tileExt))));
       if (size) return size;
     } catch {
       /* not collected: next */
@@ -61,8 +61,9 @@ export async function captureSize(run: RunMeta): Promise<{ width: number; height
   return null;
 }
 
-export function tileFileName(seq: number, pitchIdx = 1): string {
-  return `tile_p${String(pitchIdx).padStart(2, "0")}_${String(seq).padStart(3, "0")}.png`;
+/** Tile file of a run: tile_pPP_SSS<ext>, ext = the run's frame format (.png, or .tga from the Camera Tool). */
+export function tileFileName(seq: number, pitchIdx = 1, ext = ".png"): string {
+  return `tile_p${String(pitchIdx).padStart(2, "0")}_${String(seq).padStart(3, "0")}${ext}`;
 }
 
 /** Bounded write queue: at most MAX_WRITES writes in flight, back-pressure on add(). */
@@ -118,6 +119,8 @@ export function exportOrtho(
     }
     const hm = parseHeightmap(inputs.hmText);
     if (!hm) throw new Error("heightmapInvalid");
+    // The ortho shows a band past the map edges (HQ-061); the Visualiser frames on this extent.
+    const extent = paddedExtent(hm, inputs.plan.orthoPad);
     await removeDir(tmpDir);
     await ensureDir(tmpDir);
     const madeDirs = new Set<string>();
@@ -138,7 +141,7 @@ export function exportOrtho(
             const tiles: { seq: number; bytes: Uint8Array }[] = [];
             for (const seq of m.seqs as number[]) {
               try {
-                tiles.push({ seq, bytes: await readBytes(joinPath(run.dir, tileFileName(seq))) });
+                tiles.push({ seq, bytes: await readBytes(joinPath(run.dir, tileFileName(seq, 1, run.tileExt))) });
               } catch {
                 tiles.push({ seq, bytes: new Uint8Array(0) }); // missing tile → hole / neighbour fallback
               }
@@ -167,7 +170,7 @@ export function exportOrtho(
       worker.onerror = (e) => reject(new Error(e.message));
       worker.postMessage({
         type: "start", plan: inputs.plan, hm: { ...hm, data: Array.from(hm.data) }, gsd, interp,
-        overviewMaxSide: OVERVIEW_MAX_SIDE,
+        overviewMaxSide: OVERVIEW_MAX_SIDE, extent,
       });
     }).finally(() => {
       worker?.terminate();
@@ -179,7 +182,7 @@ export function exportOrtho(
     const { m } = result;
     const out: PyramidJson = {
       version: PYRAMID_VERSION, width: m.info.width, height: m.info.height, tileSize: m.info.tileSize,
-      zMax: m.info.zMax, gsd, minX: hm.minX, minY: hm.minY, maxX: hm.minX + hm.width, maxY: hm.minY + hm.height,
+      zMax: m.info.zMax, gsd, minX: extent.minX, minY: extent.minY, maxX: extent.minX + extent.width, maxY: extent.minY + extent.height,
       interp, holes: m.stats.holes, tiles: tileCount, bytes: tileBytes, createdAt: new Date().toISOString(),
     };
     await writeText(joinPath(tmpDir, "pyramid.json"), JSON.stringify(out, null, 1));

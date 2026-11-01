@@ -69,6 +69,29 @@ export function t(key: MessageKey, params?: Params): string {
   return s;
 }
 
+/** A text cut into plain and bold runs (tRich). */
+export type RichPart = { text: string; bold: boolean };
+
+/**
+ * t() with its parameter values and quoted UI names (« … », “ … ”, „ … “, " … ") in bold: for
+ * instructions the player follows in the game (what to click, what to set).
+ */
+export function tRich(key: MessageKey, params?: Params): RichPart[] {
+  const marked: Params = {};
+  for (const [k, v] of Object.entries(params ?? {})) marked[k] = `\u0001${v}\u0002`;
+  const s = t(key, marked);
+  const out: RichPart[] = [];
+  const re = /\u0001([^\u0002]*)\u0002|«\s?[^»]*?\s?»|“[^”]*”|„[^“]*“|"[^"]*"/g;
+  let at = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > at) out.push({ text: s.slice(at, m.index), bold: false });
+    out.push({ text: m[1] ?? m[0], bold: true });
+    at = m.index + m[0].length;
+  }
+  if (at < s.length) out.push({ text: s.slice(at), bold: false });
+  return out;
+}
+
 /** Locale-aware number / date helpers. */
 export function fmtNum(v: number, digits = 0): string {
   return v.toLocaleString(i18n.tag, { minimumFractionDigits: digits, maximumFractionDigits: digits });

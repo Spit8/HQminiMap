@@ -112,6 +112,22 @@ describe("captures at another resolution of the same shape", () => {
   });
 });
 
+describe("band past the map edges", () => {
+  it("renders a padded extent: bigger by 2·pad/gsd, the corner pixel at minX − pad", async () => {
+    const { paddedExtent } = await import("../src/lib/core/ortho");
+    const { orthoPad } = await import("../src/lib/core/geometry");
+    const { plan, hm } = synthetic(() => 0);
+    const gsd = plan.gsdX * 2;
+    const ext = paddedExtent(hm), pad = orthoPad(hm.width, hm.height);
+    expect(ext).toEqual({ minX: hm.minX - pad, minY: hm.minY - pad, width: hm.width + 2 * pad, height: hm.height + 2 * pad });
+    const plain = new OrthoRenderer(plan, hm, gsd), padded = new OrthoRenderer(plan, hm, gsd, "bilinear", ext);
+    expect(padded.outW - plain.outW).toBe(Math.round((hm.height + 2 * pad) / gsd) - Math.round(hm.height / gsd));
+    expect(padded.outH).toBe(Math.round((hm.width + 2 * pad) / gsd));
+    expect(padded.ext.minX).toBe(hm.minX - pad);
+    expect(paddedExtent(hm, 0)).toEqual({ minX: hm.minX, minY: hm.minY, width: hm.width, height: hm.height });
+  });
+});
+
 describe("ortho estimate", () => {
   it("matches the renderer size and the pyramid writer tile count", () => {
     const { plan, hm } = synthetic(() => 0);

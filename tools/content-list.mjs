@@ -2,8 +2,8 @@
 /**
  * mod/_content.json: the index of the mod's content/ files. When it exists the game reads its file
  * cache from it ("Reading content cache from json") instead of scanning content/, so an unlisted file
- * is invisible to hqminimap::/ paths. The cutscene the app writes at run time is listed explicitly
- * (GridLab writes one cutscene, mosaic_run_p01.lua; the mod ships a placeholder of it).
+ * is invisible to hqminimap::/ paths. Since the Camera Tool scan (HQ-053) the app writes nothing
+ * into the mod: every file is the mod's own.
  *
  *   node tools/content-list.mjs            # (re)write mod/_content.json
  *   node tools/content-list.mjs --check    # exit 1 if mod/_content.json is out of date
@@ -12,10 +12,9 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Written by the app at run time (listed via RUNTIME_FILES when the game must see them). */
-const RUNTIME = (rel) =>
-  rel === "hqminimap/mosaic_plan.lua" || rel.startsWith("hqminimap/cutscenes/") || rel.endsWith(".log");
-export const RUNTIME_FILES = ["hqminimap/cutscenes/mosaic_run_p01.lua"];
+/** Never shipped: logs, and files older app versions wrote into the mod (cutscene scan). */
+const SKIP = (rel) =>
+  rel.endsWith(".log") || rel === "hqminimap/mosaic_plan.lua" || rel.startsWith("hqminimap/cutscenes/");
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -29,8 +28,7 @@ export function contentJson(modDir) {
   const content = join(modDir, "content");
   const files = walk(content)
     .map((full) => relative(content, full).split(sep).join("/"))
-    .filter((rel) => !RUNTIME(rel))
-    .concat(RUNTIME_FILES)
+    .filter((rel) => !SKIP(rel))
     .sort();
   return JSON.stringify({ archives: null, files }, null, 4) + "\n";
 }

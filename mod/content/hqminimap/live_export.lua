@@ -1,4 +1,4 @@
--- Live game data for the HQminiMap app (Visualiser layers) + app commands (teleport, focus, scan).
+-- Live game data for the HQminiMap app (Visualiser layers) + app commands (teleport, focus, scan lighting).
 -- The app writes <UD>/towns_industries/hqminimap_live_request.lua { enabled, intervals = {towns=…, …}, cmd = {seq, …} };
 -- this module re-reads it every REQUEST_SEC (REQUEST_FRAMES without a clock) and, at the requested cadence, writes
 -- live_towns / live_industries / live_stations / live_lines / live_vehicles / live_stats /
@@ -1592,20 +1592,19 @@ local function runCommand(cmd, react)
 		end
 		return { seq = cmd.seq, ok = ok, error = ok and nil or tostring(err) }
 	end
-	-- Scan scheduled by the app (capture_plan + cutscene written just before): start it now. The
-	-- scan is ticked by the GUI pump (mod button, always there), window open or not.
-	if cmd.action == "scan" then
-		local ok, res = pcall(function()
-			local capture = ug_require "hqminimap::/hqminimap/capture.lua"
-			if capture.isBusy() then
-				return { ok = false, error = "busy" }
+	-- Scan lighting (HQ-053): on when GridLab writes the Camera Tool paths, off once the app has every frame.
+	if cmd.action == "lighting" then
+		local ok, res, err = pcall(function()
+			local lighting = ug_require "hqminimap::/hqminimap/lighting.lua"
+			if cmd.on then
+				return lighting.on(cmd.timeSec, cmd.day)
 			end
-			return capture.start()
+			return lighting.off("app")
 		end)
 		if not ok then
 			return { seq = cmd.seq, ok = false, error = tostring(res) }
 		end
-		return { seq = cmd.seq, ok = res.ok == true, error = res.ok and nil or tostring(res.error) }
+		return { seq = cmd.seq, ok = res == true, error = res and nil or tostring(err) }
 	end
 	return { seq = cmd.seq, ok = false, error = "unknown action " .. tostring(cmd.action) }
 end
@@ -1624,8 +1623,13 @@ local function writeStatus(t)
 			screen = { w = math.floor(w + 0.5), h = math.floor(h + 0.5) }
 		end
 	end)
+	-- Terrain fingerprint of the game being played (the app checks its map export against it).
+	local terrain = nil
+	pcall(function()
+		terrain = (ug_require "hqminimap::/hqminimap/collect_terrain.lua").fingerprint()
+	end)
 	io_util.saveTable("live_status", {
-		version = FORMAT, t = t, enabled = request and request.enabled and true or false,
+		version = FORMAT, t = t, enabled = request and request.enabled and true or false, terrain = terrain,
 		lastCmdSeq = lastCmdSeq, cmd = cmdResult, jobs = jobStats, camera = cam, screen = screen, routes = routesDiag, lineModes = modeSources,
 		history = historyDiag, format = FORMAT,
 	})
@@ -1705,8 +1709,8 @@ function M.tick(react)
 			-- Sent more than CMD_MAX_AGE_SEC ago (left in the file, read again after a save or mod
 			-- reload): dropped, never replayed (a scan would start on its own).
 			local wall = io_util.nowUnix()
-			-- A scan must be stamped. Without a clock, a stamped command cannot be aged: treat it as stale.
-			local stale = (cmd.action == "scan" and type(cmd.at) ~= "number")
+			-- The scan lighting must be stamped. Without a clock, a stamped command cannot be aged: treat it as stale.
+			local stale = (cmd.action == "lighting" and type(cmd.at) ~= "number")
 				or (type(cmd.at) == "number" and (wall == nil or math.abs(wall - cmd.at) > CMD_MAX_AGE_SEC))
 			if stale then
 				cmdResult = { seq = cmd.seq, ok = false, error = "stale" }
@@ -1717,12 +1721,13 @@ function M.tick(react)
 			lastStatus = t
 		end
 	end
-	local captureBusy = false
+	-- Scan lighting on: the player is recording the scan in the Camera Tool, live jobs wait.
+	local scanning = false
 	pcall(function()
-		local cap = ug_require "hqminimap::/hqminimap/capture.lua"
-		captureBusy = cap ~= nil and cap.isBusy()
+		local lighting = ug_require "hqminimap::/hqminimap/lighting.lua"
+		scanning = lighting ~= nil and lighting.isOn()
 	end)
-	if captureBusy then
+	if scanning then
 		if t - lastStatus >= STATUS_SEC then
 			lastStatus = t
 			writeStatus(t)

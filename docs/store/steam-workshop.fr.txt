@@ -12,12 +12,12 @@ HQminiMap transforme ta carte Transport Fever 3 en une [b]orthophoto[/b] nette v
 [hr][/hr]
 
 [h2]⚠ Ce mod fonctionne avec l'application gratuite HQminiMap[/h2]
-Le mod s'occupe de la partie en jeu (export de la carte, captures, données en direct). La carte elle-même est calculée et affichée par l'[b]application de bureau HQminiMap[/b] (Windows, Linux, macOS), gratuite et open source :
+Le mod s'occupe de la partie en jeu (export de la carte, éclairage du scan, données en direct ; les images du scan sont enregistrées avec la Camera Tool du jeu). La carte elle-même est calculée et affichée par l'[b]application de bureau HQminiMap[/b] (Windows, Linux, macOS), gratuite et open source :
 [url=https://github.com/Spit8/HQminiMap/releases/latest]➜ Télécharger l'application HQminiMap[/url]
 
 [h2]Fonctionnalités[/h2]
 [list]
-[*][b]Scan de la carte en un clic[/b] : choisis un mode (Simple, x4, x16 ou x64 images) ; l'app règle la grille, la caméra et l'éclairage pour ta carte et ta résolution, puis lance le scan en jeu.
+[*][b]Scan de la carte en quelques secondes[/b] : choisis une qualité (Low, Medium, High, Very high ou Ultra) ; l'app règle la taille de sortie, la grille, la caméra et l'éclairage pour ta carte et écrit la trajectoire de la caméra ; tu l'enregistres avec la Camera Tool du jeu.
 [*][b]Orthophoto haute résolution[/b] : zoom jusqu'au pixel, rotation, plein écran, réglage de la luminosité, du contraste, de la saturation et du gamma.
 [*][b]Relief[/b] : couleurs selon l'altitude, courbes de niveau, ou les deux.
 [*][b]Fond de carte épuré[/b] : fond noir, eau en bleu et contour de la carte pour faire ressortir tes lignes.
@@ -37,14 +37,14 @@ Le mod s'occupe de la partie en jeu (export de la carte, captures, données en d
 [h2]Utilisation[/h2]
 [olist]
 [*]Dans le jeu, clique sur le bouton [b]HQminiMap[/b] de la barre du bas, puis [b]Exporter la carte[/b].
-[*]Dans l'app ([b]GridLab[/b]), choisis un mode de capture.
-[*]Clique sur [b]Scanner la carte en jeu[/b] : le scan se déroule dans ta partie, inutile d'ouvrir la fenêtre du mod.
-[*]L'app calcule l'orthophoto toute seule et l'ouvre dans le [b]Visualiseur[/b]. Bonne exploration !
+[*]Dans l'app ([b]GridLab[/b]), choisis une qualité, puis clique sur [b]Préparer le scan[/b].
+[*]Dans le jeu, ouvre la [b]Camera Tool[/b] (si elle n'apparaît pas : options du jeu → [b]Activer l'outil de caméra avancé[/b]) : [b]Load[/b] hqminimap_scan, règle la taille de sortie affichée par l'app et 30 FPS, puis [b]Start Recording[/b].
+[*]L'app récupère les images enregistrées, calcule l'orthophoto toute seule et l'ouvre dans le [b]Visualiseur[/b]. Bonne exploration !
 [/olist]
 
 [h2]À savoir[/h2]
 [list]
-[*][b]Mod de script :[/b] il lit ta partie et prend des captures, sans modifier ton monde.
+[*][b]Mod de script :[/b] il lit ta partie et règle l'éclairage pendant un scan (rétabli ensuite), sans modifier ton monde.
 [*][b]Ni serveur, ni compte :[/b] le mod et l'app communiquent par fichiers dans le dossier de données du jeu.
 [*]Les cadences des données en direct se règlent dans l'app ([b]Options → Données en direct[/b]) pour garder un jeu fluide sur les grandes cartes.
 [*][b]Après une mise à jour du mod, recharge ta sauvegarde[/b] : le jeu garde l'ancien code du mod jusque-là.
@@ -64,7 +64,7 @@ Open source sous licence GPL-3.0. Transport Fever est une marque d'Urban Games ;
 
 === CAPTURES (captures/Concept, à envoyer dans cet ordre ; Diapositive1 est l'image principale) ===
 1. Diapositive1 – Scanne ta carte, choisis ton filtre, prends ta décision : lignes, arrêts et chargements en direct sur l'orthophoto HD.
-2. Diapositive2 – GridLab : résolution du jeu détectée seule, choix du mode de capture, puis « Scanner la carte en jeu ».
+2. Diapositive2 – GridLab : choix de la qualité, puis « Préparer le scan » et enregistrement avec la Camera Tool du jeu.
 3. Diapositive3 – L'orthophoto épurée avec le nom des villes : zoom au pixel, téléportation de la caméra, export de la vue.
 4. Diapositive4 – Fond de carte simple (noir, eau, contour) : ton réseau ressort d'un coup d'œil.
 5. Diapositive5 – Les courbes de niveau tirées du relief de ta carte.

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * Dev deploy: copy mod/ into the game's staging area (<userdata>/staging_area/hqminimap), the folder
- * the Mod Hub publishes from. Rewrites mod/_content.json first. Keeps the capture files the app wrote
- * there (content/hqminimap/mosaic_plan.lua, cutscenes/; a missing listed cutscene gets the shipped
- * placeholder) and the mod page images (_metadata/<n>.png). The Mod Hub link to the mod.io entry
+ * the Mod Hub publishes from. Rewrites mod/_content.json first. Mirrors mod/ (files of the older
+ * cutscene scan left there are removed) but keeps the mod page images (_metadata/<n>.png). The Mod Hub link to the mod.io entry
  * (_metadata/mod.io_fileid.txt) comes from the repository: without it the next upload creates a new mod.
  * Cross-platform (Node ≥ 18).
  *
@@ -11,11 +10,11 @@
  *   (default userdata: the most recently used <Steam>/userdata/<SteamID>/3493540/local of the
  *   default Steam install)
  */
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RUNTIME_FILES, writeContentJson } from "./content-list.mjs";
+import { writeContentJson } from "./content-list.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "mod");
@@ -38,10 +37,7 @@ function defaultUserdata() {
 const dest = join(userdata, "staging_area", "hqminimap");
 
 /** Files written by the app, or added by hand to the staging copy, that a deploy must not touch. */
-const keep = (rel) =>
-  /^_metadata[\\/]\d+\.png$/.test(rel) ||
-  rel === join("content", "hqminimap", "mosaic_plan.lua") ||
-  rel.startsWith(join("content", "hqminimap", "cutscenes"));
+const keep = (rel) => /^_metadata[\\/]\d+\.png$/.test(rel);
 
 if (!existsSync(userdata)) {
   console.error(`userdata not found: ${userdata}`);
@@ -69,8 +65,4 @@ cpSync(src, dest, {
   recursive: true,
   filter: (s) => !keep(relative(src, s)),
 });
-for (const rel of RUNTIME_FILES) {
-  const to = join(dest, "content", rel);
-  if (!existsSync(to)) copyFileSync(join(src, "content", rel), to);
-}
 console.log(`OK mod deployed -> ${dest}`);

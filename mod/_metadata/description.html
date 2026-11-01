@@ -3,12 +3,12 @@
 <p>English · Français · Deutsch · Italiano · Español · 简体中文</p>
 
 <h2>⚠ This mod works with the free HQminiMap app</h2>
-<p>The mod does the in-game part: map export, top-down screenshots and live data. The map itself is built and shown by the <b>HQminiMap desktop app</b> for Windows, Linux and macOS, free and open source.</p>
+<p>The mod does the in-game part: map export, scan lighting and live data; the scan images are recorded with the game's Camera Tool. The map itself is built and shown by the <b>HQminiMap desktop app</b> for Windows, Linux and macOS, free and open source.</p>
 <p><a href="https://github.com/Spit8/HQminiMap/releases/latest">➜ Download the HQminiMap app</a></p>
 
 <h2>Features</h2>
 <ul>
-<li><b>One-click map scan</b>: pick a mode (Simple, x4, x16 or x64 images). The app sets the grid, camera and lighting for your map and your screen resolution, then starts the scan in game.</li>
+<li><b>Map scan in seconds</b>: pick a quality (Low, Medium, High, Very high or Ultra). The app sets the output size, grid, camera and lighting for your map and writes the camera path; you record it with the game's Camera Tool.</li>
 <li><b>High-resolution orthophoto</b>: zoom down to the pixel, rotate, full screen, adjust brightness, contrast, saturation and gamma.</li>
 <li><b>Relief</b>: colour the map by altitude, draw contour lines, or both.</li>
 <li><b>Clean basemap</b>: black background, blue water and map outline, to make your lines stand out.</li>
@@ -28,14 +28,14 @@
 <h2>How to use it</h2>
 <ol>
 <li>In game, click the <b>HQminiMap</b> button in the bottom bar, then <b>Export map</b>.</li>
-<li>In the app (<b>GridLab</b>), choose a capture mode.</li>
-<li>Click <b>Scan the map in game</b>: the scan runs in your game, no need to open the mod window.</li>
-<li>The app builds the orthophoto by itself and opens it in the <b>Viewer</b>.</li>
+<li>In the app (<b>GridLab</b>), choose a quality, then click <b>Prepare the scan</b>.</li>
+<li>In game, open the <b>Camera Tool</b> (if it is missing: game options → <b>Enable Advanced Camera Tool</b>): <b>Load</b> hqminimap_scan, set the output size shown by the app and 30 FPS, then <b>Start Recording</b>.</li>
+<li>The app takes the recorded images, builds the orthophoto by itself and opens it in the <b>Viewer</b>.</li>
 </ol>
 
 <h2>Good to know</h2>
 <ul>
-<li><b>Script mod</b>: it reads your game and takes screenshots; it does not change your world.</li>
+<li><b>Script mod</b>: it reads your game and sets the lighting during a scan (restored afterwards); it does not change your world.</li>
 <li><b>No server, no account</b>: the mod and the app talk through files in the game's data folder.</li>
 <li>Live data refresh rates can be tuned in the app (<b>Options → Live data</b>) to keep big maps smooth.</li>
 <li><b>After a mod update, reload your save</b>: the game keeps the old mod code until then.</li>

@@ -46,12 +46,15 @@
     if (tab !== "viewer" && app.fullscreen) app.setFullscreen(false);
   });
 
-  // Collect capture screenshots in the background, whatever the open tab.
+  // Collect the Camera Tool frames in the background, whatever the open tab.
   // Paths only: start() reads other state, which must not restart the collector.
   $effect(() => {
     const p = app.paths;
     untrack(() => runs.start(p));
   });
+  // Every frame of the scan collected: the player's own lighting back in game.
+  // Lighting back only once the Camera Tool stopped writing (it records the path to its end).
+  runs.onRecordingOver = () => void live.lighting(false);
   // Live game data (Visualiser layers) + the cadences / commands written for the mod.
   $effect(() => {
     const p = app.paths;

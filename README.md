@@ -21,7 +21,7 @@
 
 ![The HQminiMap viewer: orthophoto of the map with lines, stations and vehicles](captures/Viewer_EN.png)
 
-HQminiMap scans your map from above, stitches the screenshots into one sharp **orthophoto**, and shows it in a
+HQminiMap scans your map from above with the game's Camera Tool, stitches the images into one sharp **orthophoto**, and shows it in a
 fast viewer with **towns, lines, stations, vehicles, industries and warehouses** updated live from your game.
 Zoom down to the pixel, filter what matters, teleport the game camera with a double-click, and export
 beautiful map images.
@@ -31,7 +31,7 @@ beautiful map images.
 | | |
 |---|---|
 | ![GridLab](captures/GridLab_EN.png) | ![Basemap view](captures/Darkmode_EN.png) |
-| **Scan your map in one click.** Pick a mode (Simple, x4, x16 or x64 images) and GridLab sets the grid, camera and lighting for your map and your screen resolution. The scan starts in game from the app. | **Read your network at a glance.** Show the orthophoto, or switch to a clean basemap (black background, blue water, map outline) that lets your lines stand out. |
+| **Scan your map in seconds.** Pick a quality (Low, Medium, High, Very high or Ultra) and GridLab sets the Camera Tool output size, the grid, camera and lighting for your map. You record the scan with the game's Camera Tool; the app takes the images by itself. | **Read your network at a glance.** Show the orthophoto, or switch to a clean basemap (black background, blue water, map outline) that lets your lines stand out. |
 | ![Relief as colours](captures/Heatmap_relief_EN.png) | ![Relief colours and contour lines, with a line card open](captures/Heatmap%26Outline_relief_EN.png) |
 | **See the terrain.** Colour the map by altitude, draw contour lines, or both, with your own colour scale. | **Click anything.** Each object has a card with its figures, stocks and history, plus *Zoom to*, *Hide*, *Teleport here* and *Open in game*. |
 
@@ -50,16 +50,18 @@ HQminiMap has two parts that talk to each other through files in the game's data
 ```
  Transport Fever 3                        HQminiMap app
 ┌────────────────────────┐   files in    ┌─────────────────────────────────────┐
-│ HQminiMap mod           │  TF3 data     │ GridLab  grid, screenshots → ortho  │
+│ HQminiMap mod           │  TF3 data     │ GridLab  scan path, images → ortho  │
 │  • map export           │ ────────────► │                                     │
-│  • top-down screenshots │               │ Viewer   ortho + live data,         │
+│  • scan lighting        │               │ Viewer   ortho + live data,         │
 │  • live game data       │ ◄──────────── │          filters, export            │
-└────────────────────────┘ scan, settings,└─────────────────────────────────────┘
-                            camera moves
+│ Camera Tool (the game)  │ scan path,    │                                     │
+│  • records the images   │ lighting,     │                                     │
+└────────────────────────┘ camera moves  └─────────────────────────────────────┘
 ```
 
-- **The mod** (in game) exports the map outline and relief, takes the top-down screenshots and publishes your game data.
-- **The app** (on your desktop) plans the scan, builds the orthophoto and shows everything in the viewer.
+- **The mod** (in game) exports the map outline and relief, sets the scan lighting (no clouds, fixed time) and publishes your game data.
+- **The game's Camera Tool** records the scan: the app writes the camera path into the game's `keyframes` folder, you load it and record it, and the images land in the game's `recordings` folder.
+- **The app** (on your desktop) plans the scan, takes the recorded images, builds the orthophoto and shows everything in the viewer.
 
 ## Installation
 
@@ -102,12 +104,16 @@ Download the file for your system from the [Releases](https://github.com/Spit8/H
 
 ### Build your map
 1. **In game:** click the HQminiMap button in the bottom bar, then **Export map**.
-2. **In the app, GridLab** (opens on first launch) — choose a **capture mode**:
-   - **Simple** (about 1 image, very quick), **x4**, **x16** or **x64** (about 64 images, the most detail);
-   - the summary shows the number of images, the size of the orthophoto and the total time;
-   - **Advanced settings** let you change the game resolution (detected from your latest screenshot), the altitude, the field of view, the grid, the lighting and the interpolation.
-3. Click **Scan the map in game**. The scan starts right away in your running game; you do not need to open the mod window.
-4. The app collects the screenshots, **builds the orthophoto by itself** and opens it in the **Viewer**. The **Steps** bar at the top shows where you are.
+2. **In the app, GridLab** (opens on first launch) — choose a **quality**:
+   - **Low** (4 m per pixel, very quick), **Medium** (2 m/px), **High** (1 m/px), **Very high** (0.7 m/px) or **Ultra** (0.5 m/px, the most detail). The app picks the Camera Tool output size (up to 3840 × 2160) and the number of images that reach this detail with the least to capture;
+   - the summary shows the detail, the output size to set in the Camera Tool, the number of images, the size of the orthophoto and the total time;
+   - **Advanced settings** let you choose the output size and the grid (number of captures) yourself, as well as the altitude, the field of view, the lighting and the interpolation.
+3. Click **Prepare the scan**. The app writes the camera path `hqminimap_scan` into the game's `keyframes` folder, and the mod sets the scan lighting in your running game.
+4. **In game, in the Camera Tool** (if you do not see it: game options → **Enable Advanced Camera Tool**):
+   - **Load** `hqminimap_scan`;
+   - set the output size shown by GridLab, **30 FPS**, PNG or TGA;
+   - **Start Recording**. The Camera Tool records 299 images at most per path: a very big scan is split into up to 3 paths (`hqminimap_scan_1`, `_2`, `_3`), to load and record one after the other.
+5. The app takes the images from the game's `recordings` folder, gives the game its lighting back, **builds the orthophoto by itself** (with a thin band past the map edges, so you can see nothing is cut) and opens it in the **Viewer**. The **Steps** bar at the top shows where you are.
 
 ### Explore it in the Viewer
 - Zoom down to the pixel, rotate, **Fullscreen** (key **F**), **Fit** to see the whole map (key **0**).

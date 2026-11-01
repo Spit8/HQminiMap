@@ -253,15 +253,15 @@
   },
   {
     "id": "app:steps.grid.done",
-    "text": "Scan started ({grid})",
-    "ref": "Scan lancé ({grid})",
+    "text": "Scan prepared ({grid})",
+    "ref": "Scan préparé ({grid})",
     "context": "Steps bar at the top of the app: export the map in game, scan it, compute the orthophoto.",
     "kind": "label"
   },
   {
     "id": "app:steps.grid.todo",
-    "text": "GridLab → “Scan the map in game”",
-    "ref": "GridLab → « Scanner la carte en jeu »",
+    "text": "GridLab → “Prepare the scan”",
+    "ref": "GridLab → « Préparer le scan »",
     "context": "Steps bar at the top of the app: export the map in game, scan it, compute the orthophoto.",
     "kind": "label"
   },
@@ -274,8 +274,8 @@
   },
   {
     "id": "app:steps.capture.todo",
-    "text": "GridLab: “Scan the map in game” ({grid})",
-    "ref": "GridLab : « Scanner la carte en jeu » ({grid})",
+    "text": "GridLab: “Prepare the scan” ({grid})",
+    "ref": "GridLab : « Préparer le scan » ({grid})",
     "context": "Steps bar at the top of the app: export the map in game, scan it, compute the orthophoto.",
     "kind": "label"
   },
@@ -288,8 +288,8 @@
   },
   {
     "id": "app:steps.capture.active",
-    "text": "Capturing: {shots}/{expected}",
-    "ref": "Capture en cours : {shots}/{expected}",
+    "text": "Recording: {shots}/{expected}",
+    "ref": "Enregistrement : {shots}/{expected}",
     "context": "Steps bar at the top of the app: export the map in game, scan it, compute the orthophoto.",
     "kind": "label"
   },
@@ -302,8 +302,8 @@
   },
   {
     "id": "app:steps.capture.sent",
-    "text": "Scan started in game",
-    "ref": "Scan lancé dans le jeu",
+    "text": "To record in game (Camera Tool)",
+    "ref": "À enregistrer dans le jeu (Camera Tool)",
     "context": "Steps bar at the top of the app: export the map in game, scan it, compute the orthophoto.",
     "kind": "label"
   },
@@ -483,76 +483,6 @@
     "kind": "label"
   },
   {
-    "id": "app:grid.mode",
-    "text": "Capture mode",
-    "ref": "Mode de capture",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.mode.simple",
-    "text": "Simple",
-    "ref": "Simple",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.mode.x4",
-    "text": "x4",
-    "ref": "x4",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.mode.x16",
-    "text": "x16",
-    "ref": "x16",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.mode.x64",
-    "text": "x64",
-    "ref": "x64",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.mode.simple.title",
-    "text": "Simple view: about 1 image, very quick capture and computation",
-    "ref": "Vue simple : environ 1 image, capture et calcul très rapides",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:grid.mode.x4.title",
-    "text": "x4 view: about 4 images",
-    "ref": "Vue x4 : environ 4 images",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:grid.mode.x16.title",
-    "text": "x16 view: about 16 images",
-    "ref": "Vue x16 : environ 16 images",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:grid.mode.x64.title",
-    "text": "x64 view: about 64 images, the most detail",
-    "ref": "Vue x64 : environ 64 images, le plus de détail",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:grid.mode.custom",
-    "text": "Custom view: advanced settings changed by hand. Pick a mode to go back to automatic settings.",
-    "ref": "Vue personnalisée : réglages avancés modifiés à la main. Choisis un mode pour revenir aux réglages automatiques.",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "sentence"
-  },
-  {
     "id": "app:grid.summary.session",
     "text": "Session",
     "ref": "Session",
@@ -596,8 +526,8 @@
   },
   {
     "id": "app:grid.auto.after",
-    "text": "The ortho will compute by itself at the end of the capture, then the map opens in the Viewer.",
-    "ref": "L'ortho se calculera toute seule à la fin de la capture, puis la carte s'ouvrira dans le Visualiseur.",
+    "text": "The ortho will compute by itself once every frame is recorded, then the map opens in the Viewer.",
+    "ref": "L'ortho se calculera toute seule une fois toutes les images enregistrées, puis la carte s'ouvrira dans le Visualiseur.",
     "context": "GridLab: automatic orthophoto computation after a capture.",
     "kind": "sentence"
   },
@@ -630,6 +560,62 @@
     "kind": "button"
   },
   {
+    "id": "app:grid.quality",
+    "text": "Quality",
+    "ref": "Qualité",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.low",
+    "text": "Low · {gsd} m/px",
+    "ref": "Low · {gsd} m/px",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.medium",
+    "text": "Medium · {gsd} m/px",
+    "ref": "Medium · {gsd} m/px",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.high",
+    "text": "High · {gsd} m/px",
+    "ref": "High · {gsd} m/px",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.veryhigh",
+    "text": "Very high · {gsd} m/px",
+    "ref": "Very high · {gsd} m/px",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.ultra",
+    "text": "Ultra · {gsd} m/px",
+    "ref": "Ultra · {gsd} m/px",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.custom",
+    "text": "Custom",
+    "ref": "Personnalisée",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
+  },
+  {
+    "id": "app:grid.quality.customHint",
+    "text": "Custom: advanced settings changed by hand. Pick a quality to go back to automatic settings.",
+    "ref": "Personnalisée : réglages avancés modifiés à la main. Choisis une qualité pour revenir aux réglages automatiques.",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
+  },
+  {
     "id": "app:grid.details",
     "text": "Details",
     "ref": "Détails",
@@ -637,25 +623,11 @@
     "kind": "title"
   },
   {
-    "id": "app:grid.mode.customShort",
-    "text": "Custom view",
-    "ref": "Vue personnalisée",
-    "context": "GridLab: capture mode, i.e. how many screenshots (detail level) the scan takes.",
-    "kind": "label"
-  },
-  {
     "id": "app:grid.d.modeAuto",
-    "text": "{mode}. Settings computed for your map and resolution:",
-    "ref": "{mode}. Réglages calculés pour ta carte et ta résolution :",
+    "text": "{mode}. Settings computed for your map:",
+    "ref": "{mode}. Réglages calculés pour ta carte :",
     "context": "GridLab › Details: settings computed automatically for the chosen mode.",
     "kind": "sentence"
-  },
-  {
-    "id": "app:grid.d.grid",
-    "text": "Grid",
-    "ref": "Grille",
-    "context": "GridLab › Details: settings computed automatically for the chosen mode.",
-    "kind": "label"
   },
   {
     "id": "app:grid.d.camera",
@@ -707,18 +679,25 @@
     "kind": "label"
   },
   {
-    "id": "app:grid.r.orthoCost",
-    "text": "~{size} on disk, computed in {duration}",
-    "ref": "~{size} sur disque, calcul {duration}",
-    "context": "GridLab › Details: expected result of the scan (images, ground resolution, final orthophoto, coverage, sun glint).",
-    "kind": "label"
-  },
-  {
     "id": "app:grid.r.orthoBigTitle",
-    "text": "Large ortho (over 500 MB): raise the altitude or the FOV to lower the resolution, or tick half resolution (Advanced settings › Ortho).",
-    "ref": "Ortho volumineuse (plus de 500 Mo) : augmente l'altitude ou le FOV pour réduire la résolution, ou coche la demi-résolution (Réglages avancés › Ortho).",
+    "text": "Large ortho (over 500 MB): tick half resolution (Advanced settings › Ortho) or pick a lower quality.",
+    "ref": "Ortho volumineuse (plus de 500 Mo) : coche la demi-résolution (Réglages avancés › Ortho) ou choisis une qualité plus basse.",
     "context": "GridLab › Details: expected result of the scan (images, ground resolution, final orthophoto, coverage, sun glint).",
     "kind": "tooltip"
+  },
+  {
+    "id": "app:grid.halfResAdvice",
+    "text": "Ortho over 500 MB: half resolution is advised. It divides the size by 4 and still gains detail: the ortho is computed from the finer images of this quality, so it stays sharper than a lower quality.",
+    "ref": "Ortho de plus de 500 Mo : la demi-résolution est conseillée. Elle divise la taille par 4 et garde un gain de détail : l'ortho est calculée à partir des images plus fines de cette qualité, elle reste donc plus nette qu'une qualité inférieure.",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
+  },
+  {
+    "id": "app:grid.halfResApply",
+    "text": "Use half resolution",
+    "ref": "Passer en demi-résolution",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "label"
   },
   {
     "id": "app:grid.r.footprint",
@@ -785,78 +764,85 @@
   },
   {
     "id": "app:grid.write",
-    "text": "Scan the map in game",
-    "ref": "Scanner la carte en jeu",
+    "text": "Prepare the scan",
+    "ref": "Préparer le scan",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "button"
   },
   {
     "id": "app:grid.scanLaunching",
-    "text": "Starting in game…",
-    "ref": "Lancement dans le jeu…",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.scanStarted",
-    "text": "✔ Scan started in game",
-    "ref": "✔ Scan lancé dans le jeu",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.scanNoGame",
-    "text": "The game does not answer: start Transport Fever 3 with your save (HQminiMap mod enabled), then “Scan the map in game”.",
-    "ref": "Le jeu ne répond pas : lance Transport Fever 3 avec ta partie (mod HQminiMap activé), puis « Scanner la carte en jeu ».",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "sentence"
-  },
-  {
-    "id": "app:grid.scanBusy",
-    "text": "A scan is already running in game.",
-    "ref": "Un scan est déjà en cours dans le jeu.",
+    "text": "Preparing…",
+    "ref": "Préparation…",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
   {
     "id": "app:grid.scanOldMod",
-    "text": "The game runs an older version of the mod: reload the save, then “Scan the map in game”.",
-    "ref": "Le jeu utilise une ancienne version du mod : recharge la partie, puis « Scanner la carte en jeu ».",
+    "text": "The game runs an older version of the mod: update it, reload the save, then “Prepare the scan” again.",
+    "ref": "Le jeu utilise une ancienne version du mod : mets-le à jour, recharge la partie, puis « Préparer le scan » à nouveau.",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "sentence"
   },
   {
     "id": "app:grid.scanFailed",
-    "text": "Scan impossible: {error}",
-    "ref": "Scan impossible : {error}",
+    "text": "The game refused the scan lighting: {error}",
+    "ref": "Le jeu a refusé l'éclairage du scan : {error}",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
+  },
+  {
+    "id": "app:grid.scanReady",
+    "text": "✔ Scan ready, lighting set in game (no clouds, fixed time). Record it in the Camera Tool.",
+    "ref": "✔ Scan prêt, éclairage réglé dans le jeu (sans nuages, heure figée). Enregistre-le dans la Camera Tool.",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
+  },
+  {
+    "id": "app:grid.lightingNoGame",
+    "text": "Scan ready, but the game does not answer: the lighting is not set (clouds, time). Start Transport Fever 3 with your save (HQminiMap mod enabled), then “Prepare the scan” again.",
+    "ref": "Scan prêt, mais le jeu ne répond pas : l'éclairage n'est pas réglé (nuages, heure). Lance Transport Fever 3 avec ta partie (mod HQminiMap activé), puis « Préparer le scan » à nouveau.",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
   },
   {
     "id": "app:grid.written",
-    "text": "✔ Scan sent to the game: {grid} ({n} images)",
-    "ref": "✔ Scan envoyé au jeu : {grid} ({n} images)",
+    "text": "Scan ready: {grid} ({n} images). In the game:",
+    "ref": "Scan prêt : {grid} ({n} images). Dans le jeu :",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
+  },
+  {
+    "id": "app:grid.record.open",
+    "text": "Open the game's Camera Tool.",
+    "ref": "Ouvre la Camera Tool du jeu.",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
   {
-    "id": "app:grid.next",
-    "text": "Waiting for the game: the scan starts as soon as it gets the request",
-    "ref": "En attente du jeu : le scan démarre dès qu'il reçoit la demande",
+    "id": "app:grid.record.load",
+    "text": "“Load”: {names}.",
+    "ref": "« Load » : {names}.",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
   {
-    "id": "app:grid.capturing",
-    "text": "Capturing in game…",
-    "ref": "Capture en cours dans le jeu…",
+    "id": "app:grid.record.settings",
+    "text": "Output {w} × {h}, {fps} FPS, PNG or TGA.",
+    "ref": "Sortie {w} × {h}, {fps} FPS, PNG ou TGA.",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
   {
-    "id": "app:grid.capturingCount",
-    "text": "{shots}/{expected} images",
-    "ref": "{shots}/{expected} images",
+    "id": "app:grid.record.start",
+    "text": "“Start Recording”. The app takes the images by itself.",
+    "ref": "« Start Recording ». L'app récupère les images toute seule.",
+    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
+    "kind": "sentence"
+  },
+  {
+    "id": "app:grid.record.progress",
+    "text": "{name}: {got}/{count} images",
+    "ref": "{name} : {got}/{count} images",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
@@ -882,6 +868,20 @@
     "kind": "status"
   },
   {
+    "id": "app:grid.block.oldExport",
+    "text": "map exported by an older version of the mod: in game, HQminiMap → “Export map” again (the relief must match your game)",
+    "ref": "carte exportée par une ancienne version du mod : dans le jeu, HQminiMap → « Exporter la carte » à nouveau (le relief doit correspondre à ta partie)",
+    "context": "GridLab: why the scan cannot be started (shown after a dash).",
+    "kind": "status"
+  },
+  {
+    "id": "app:grid.block.otherTerrain",
+    "text": "the exported map does not match the game being played (another map, or terrain changed since): in game, HQminiMap → “Export map” again",
+    "ref": "la carte exportée ne correspond pas à la partie en cours (autre carte, ou terrain modifié depuis) : dans le jeu, HQminiMap → « Exporter la carte » à nouveau",
+    "context": "GridLab: why the scan cannot be started (shown after a dash).",
+    "kind": "status"
+  },
+  {
     "id": "app:grid.block.badConfig",
     "text": "invalid settings",
     "ref": "réglages invalides",
@@ -892,6 +892,13 @@
     "id": "app:grid.block.fov",
     "text": "FOV {fov}° outside the validated range {min}…{max}°",
     "ref": "FOV {fov}° hors de la plage validée {min}…{max}°",
+    "context": "GridLab: why the scan cannot be started (shown after a dash).",
+    "kind": "status"
+  },
+  {
+    "id": "app:grid.block.images",
+    "text": "{n} images: the Camera Tool records {max} at most in one path. Pick a bigger output or fewer rows and columns (Advanced settings)",
+    "ref": "{n} images : la Camera Tool en enregistre {max} au plus en une trajectoire. Choisis une sortie plus grande ou moins de lignes et de colonnes (Réglages avancés)",
     "context": "GridLab: why the scan cannot be started (shown after a dash).",
     "kind": "status"
   },
@@ -910,27 +917,6 @@
     "kind": "status"
   },
   {
-    "id": "app:grid.block.segTooShort",
-    "text": "time per tile below {min} s",
-    "ref": "durée par tuile inférieure à {min} s",
-    "context": "GridLab: why the scan cannot be started (shown after a dash).",
-    "kind": "status"
-  },
-  {
-    "id": "app:grid.block.shotOutsideHold",
-    "text": "shot outside the still hold ({min}…{max} s)",
-    "ref": "prise hors du maintien immobile ({min}…{max} s)",
-    "context": "GridLab: why the scan cannot be started (shown after a dash).",
-    "kind": "status"
-  },
-  {
-    "id": "app:grid.block.negativeSettle",
-    "text": "negative initial wait",
-    "ref": "attente initiale négative",
-    "context": "GridLab: why the scan cannot be started (shown after a dash).",
-    "kind": "status"
-  },
-  {
     "id": "app:grid.hint",
     "text": "wheel: zoom · drag: pan · double-click: fit",
     "ref": "molette : zoom · glisser : déplacer · double-clic : recadrer",
@@ -939,15 +925,22 @@
   },
   {
     "id": "app:tiles.live",
-    "text": "Capturing: {collected}/{expected} images collected",
-    "ref": "Capture en cours : {collected}/{expected} images récupérées",
+    "text": "Recording: {collected}/{expected} images collected",
+    "ref": "Enregistrement : {collected}/{expected} images récupérées",
     "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
     "kind": "label"
   },
   {
+    "id": "app:tiles.sequenceIncomplete",
+    "text": "The recording of {name} stopped at {got}/{count} images: load it again and record it to the end.",
+    "ref": "L'enregistrement de {name} s'est arrêté à {got}/{count} images : recharge-le et enregistre-le jusqu'au bout.",
+    "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
+    "kind": "sentence"
+  },
+  {
     "id": "app:tiles.empty",
-    "text": "No capture yet. GridLab: “Scan the map in game”, the game runs it. Images are collected here automatically.",
-    "ref": "Aucune capture. GridLab : « Scanner la carte en jeu », le jeu lance le scan. Les images sont rangées ici automatiquement.",
+    "text": "No capture yet. GridLab: “Prepare the scan”, then record it in the game's Camera Tool. Images are collected here automatically.",
+    "ref": "Aucune capture. GridLab : « Préparer le scan », puis enregistre-le dans la Camera Tool du jeu. Les images arrivent ici toutes seules.",
     "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
     "kind": "sentence"
   },
@@ -978,20 +971,6 @@
     "ref": " · ortho",
     "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
     "kind": "label"
-  },
-  {
-    "id": "app:tiles.extras",
-    "text": "{n} screenshot(s) taken during the run do not belong to the mosaic: ignored, left in the screenshots folder.",
-    "ref": "{n} capture(s) d'écran prise(s) pendant le run n'appartiennent pas à la mosaïque : ignorée(s), laissée(s) dans le dossier screenshots.",
-    "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
-    "kind": "sentence"
-  },
-  {
-    "id": "app:tiles.dropped",
-    "text": "The game skipped {n} of the {shots} screenshots of this scan (since game build 40423 it takes at most one every ~2.5 s): the capture is incomplete, scan the map again.",
-    "ref": "Le jeu a sauté {n} des {shots} captures d'écran de ce scan (depuis la build 40423, il n'en prend plus qu'une toutes les 2,5 s environ) : la capture est incomplète, relance le scan de la carte.",
-    "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
-    "kind": "sentence"
   },
   {
     "id": "app:tiles.modError",
@@ -1067,6 +1046,13 @@
     "id": "app:tiles.incomplete",
     "text": "Incomplete images ({collected}/{expected}).",
     "ref": "Images incomplètes ({collected}/{expected}).",
+    "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
+    "kind": "label"
+  },
+  {
+    "id": "app:tiles.completing",
+    "text": "Completing images ({collected}/{expected})…",
+    "ref": "Récupération des images ({collected}/{expected})…",
     "context": "GridLab › Captures: screenshots collected from a scan (a run) and computation of the orthophoto from them.",
     "kind": "label"
   },
@@ -1226,8 +1212,8 @@
   },
   {
     "id": "app:viewer.info",
-    "text": "{w}×{h} px · {gsd} m/px",
-    "ref": "{w}×{h} px · {gsd} m/px",
+    "text": "{size} · {gsd} m/px",
+    "ref": "{size} · {gsd} m/px",
     "context": "Viewer tab: interactive map showing the orthophoto and the live game data.",
     "kind": "label"
   },
@@ -1379,9 +1365,16 @@
     "kind": "label"
   },
   {
-    "id": "app:settings.screenshots",
-    "text": "Screenshots:",
-    "ref": "Captures d'écran :",
+    "id": "app:settings.keyframes",
+    "text": "Camera Tool paths:",
+    "ref": "Chemins Camera Tool :",
+    "context": "Options tab: language, game data folder, installed mod folder.",
+    "kind": "label"
+  },
+  {
+    "id": "app:settings.recordings",
+    "text": "Camera Tool recordings:",
+    "ref": "Enregistrements Camera Tool :",
     "context": "Options tab: language, game data folder, installed mod folder.",
     "kind": "label"
   },
@@ -2920,85 +2913,8 @@
   },
   {
     "id": "app:grid.resolution",
-    "text": "Game resolution",
-    "ref": "Résolution du jeu",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionOther",
-    "text": "Other…",
-    "ref": "Autre…",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionDetect",
-    "text": "Detect",
-    "ref": "Détecter",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.resolutionDetectTitle",
-    "text": "Ask the game for its resolution (if running), else read the game's latest screenshot",
-    "ref": "Demander la résolution au jeu (s'il tourne), sinon lire la dernière capture d'écran du jeu",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:grid.width",
-    "text": "Width (px)",
-    "ref": "Largeur (px)",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.height",
-    "text": "Height (px)",
-    "ref": "Hauteur (px)",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionDetected",
-    "text": "Detected resolution: {w} × {h} ({a}).",
-    "ref": "Résolution détectée : {w} × {h} ({a}).",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionRemembered",
-    "text": "Detected on {date} (no recent screenshot readable).",
-    "ref": "Détectée le {date} (aucune capture d'écran récente lisible).",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionUse",
-    "text": "Use",
-    "ref": "Utiliser",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "button"
-  },
-  {
-    "id": "app:grid.resolutionOk",
-    "text": "Matches the game's latest screenshot.",
-    "ref": "Correspond à la dernière capture d'écran du jeu.",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionNone",
-    "text": "Game resolution unknown: start the game with your save (HQminiMap mod enabled), then “Detect”, or pick it in the list.",
-    "ref": "Résolution du jeu inconnue : lance le jeu avec ta partie (mod HQminiMap activé), puis « Détecter », ou choisis-la dans la liste.",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "sentence"
-  },
-  {
-    "id": "app:grid.resolutionFromGame",
-    "text": "Given by the game.",
-    "ref": "Donnée par le jeu.",
+    "text": "Camera Tool output",
+    "ref": "Sortie de la Camera Tool",
     "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
     "kind": "label"
   },
@@ -3015,20 +2931,6 @@
     "ref": "les captures n'ont pas le format d'écran prévu par la grille",
     "context": "Why the orthophoto computation stopped (short, after a colon).",
     "kind": "status"
-  },
-  {
-    "id": "app:grid.resolutionAuto",
-    "text": "Auto: {res}",
-    "ref": "Auto : {res}",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
-  },
-  {
-    "id": "app:grid.resolutionAutoOk",
-    "text": "Detected from the game's latest screenshot.",
-    "ref": "Détectée sur la dernière capture d'écran du jeu.",
-    "context": "GridLab tab: plans the in-game scan (camera altitude, field of view, grid of screenshot tiles covering the map, lighting) and starts it in the game.",
-    "kind": "label"
   },
   {
     "id": "app:history.title",
@@ -3298,8 +3200,8 @@
   },
   {
     "id": "mod:help",
-    "text": "1. Export map  >  2. HQminiMap app: choose a mode, “Scan the map in game”",
-    "ref": "1. Exporter la carte  >  2. App HQminiMap : choisir un mode, « Scanner la carte en jeu »",
+    "text": "1. Export map  >  2. HQminiMap app: “Prepare the scan”  >  3. Camera Tool: load hqminimap_scan, record",
+    "ref": "1. Exporter la carte  >  2. App HQminiMap : « Préparer le scan »  >  3. Camera Tool : charger hqminimap_scan, enregistrer",
     "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
     "kind": "sentence"
   },
@@ -3319,8 +3221,8 @@
   },
   {
     "id": "mod:status_exported",
-    "text": "Map exported: in the HQminiMap app, choose a mode and \"Scan the map in game\"",
-    "ref": "Carte exportée : dans l'app HQminiMap, choisis un mode et « Scanner la carte en jeu »",
+    "text": "Map exported: in the HQminiMap app, choose a quality and \"Prepare the scan\"",
+    "ref": "Carte exportée : dans l'app HQminiMap, choisis une qualité et « Préparer le scan »",
     "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
     "kind": "status"
   },
@@ -3332,107 +3234,9 @@
     "kind": "status"
   },
   {
-    "id": "mod:status_busy_export",
-    "text": "Scan in progress: export not possible",
-    "ref": "Scan en cours : export impossible",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
     "id": "mod:status_module_missing",
     "text": "Error: module %s not found (reload the mod)",
     "ref": "Erreur : module %s introuvable (recharger le mod)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:status_new_plan",
-    "text": "New scan received: %dx%d (%d images)",
-    "ref": "Nouveau scan reçu : %dx%d (%d images)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:status_capture_prep",
-    "text": "Scan %dx%d: preparing the lighting…",
-    "ref": "Scan %dx%d : préparation de l'éclairage…",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:status_capture_progress",
-    "text": "Scan %d/%d",
-    "ref": "Scan %d/%d",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:status_capture_done",
-    "text": "Scan finished: %d/%d images",
-    "ref": "Scan terminé : %d/%d images",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:status_error",
-    "text": "Error: %s",
-    "ref": "Erreur : %s",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_busy",
-    "text": "a scan is already running",
-    "ref": "scan déjà en cours",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_no_plan",
-    "text": "no grid: write it from the HQminiMap app (GridLab)",
-    "ref": "aucune grille : l'écrire depuis l'app HQminiMap (GridLab)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_plan_invalid",
-    "text": "invalid capture_plan.lua (nX/nY/centers)",
-    "ref": "capture_plan.lua invalide (nX/nY/centers)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_mismatch",
-    "text": "the cutscene does not match the grid (%d images instead of %d): start the scan again from the app",
-    "ref": "la cutscene ne correspond pas à la grille (%d images au lieu de %d) : relancer le scan depuis l'app",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_not_started",
-    "text": "the cutscene did not start (grid written from the HQminiMap app?)",
-    "ref": "la cutscene n'a pas démarré (grille écrite depuis l'app HQminiMap ?)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_timeout",
-    "text": "cutscene timeout, images=%d",
-    "ref": "timeout cutscene, images=%d",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_skipped",
-    "text": "skipped image (tile %d)",
-    "ref": "image sautée (tuile %d)",
-    "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
-    "kind": "status"
-  },
-  {
-    "id": "mod:err_window_closed",
-    "text": "window closed",
-    "ref": "fenêtre fermée",
     "context": "In-game window of the HQminiMap mod inside Transport Fever 3 (status line and its button).",
     "kind": "status"
   }

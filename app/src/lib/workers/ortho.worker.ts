@@ -2,7 +2,7 @@
 /**
  * Ortho export worker: renders the orthomosaic band by band (OrthoRenderer), streams it into the
  * tile pyramid (PNG tiles for the Visualiser) and an overview ortho.png. Tiles are decoded here
- * (fast-png, portable); file I/O stays on the main thread (Tauri APIs are not available in workers).
+ * (fast-png, or core/tga.ts for Camera Tool TGA frames); file I/O stays on the main thread (Tauri APIs are not available in workers).
  *
  * main → worker: { type: "start", plan, hm, gsd, interp, overviewMaxSide }
  *                { type: "tiles", tiles: [{ seq, bytes }] }   (answer to "need")
@@ -13,8 +13,10 @@
  *                { type: "error", message }
  */
 import { decode, encode } from "fast-png";
+import { pngSize } from "$lib/core/png";
+import { decodeTga } from "$lib/core/tga";
 import type { Heightmap, PlanInfo } from "$lib/core/lua";
-import { OrthoRenderer, type Interp, type RgbaImage } from "$lib/core/ortho";
+import { OrthoRenderer, type Interp, type OrthoExtent, type RgbaImage } from "$lib/core/ortho";
 import { pyramidInfo, pyramidWriter } from "$lib/core/pyramid";
 
 const BAND_ROWS = 64;
@@ -26,6 +28,8 @@ interface StartMsg {
   gsd: number;
   interp: Interp;
   overviewMaxSide: number;
+  /** Output extent (the map plus its band past the edges); absent: the heightmap's. */
+  extent?: OrthoExtent;
 }
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -53,7 +57,7 @@ function requestTiles(seqs: number[]): Promise<{ seq: number; bytes: Uint8Array 
 
 async function run(msg: StartMsg): Promise<void> {
   const hm = { ...msg.hm, data: Float64Array.from(msg.hm.data) };
-  const r = new OrthoRenderer(msg.plan, hm, msg.gsd, msg.interp);
+  const r = new OrthoRenderer(msg.plan, hm, msg.gsd, msg.interp, msg.extent);
   const info = pyramidInfo(r.outW, r.outH);
   // Overview = finest pyramid level whose longest side fits overviewMaxSide.
   let zOv = info.zMax, ow = r.outW, oh = r.outH;
@@ -84,7 +88,8 @@ async function run(msg: StartMsg): Promise<void> {
     const missing = need.filter((s) => !cache.has(s));
     if (missing.length) {
       for (const t of await requestTiles(missing)) {
-        const img = t.bytes.length ? toRgba(decode(t.bytes)) : null;
+        // Camera Tool frames are TGA by default, PNG when chosen in the tool.
+        const img = !t.bytes.length ? null : pngSize(t.bytes) ? toRgba(decode(t.bytes)) : decodeTga(t.bytes);
         // Every capture must have the size of the others (a resolution change mid-capture would
         // be misprojected): the plan carries the real size, read from the first capture.
         if (img && (img.width !== msg.plan.screenW || img.height !== msg.plan.screenH)) throw new Error("resolutionMismatch");

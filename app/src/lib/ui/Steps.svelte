@@ -32,6 +32,10 @@
       } else if (cap!.error) {
         captureState = "error";
         captureText = t("steps.capture.error", { error: cap!.error });
+      } else if (!cap!.finished && cap!.shots === 0) {
+        // Paths written: the player records them in the game's Camera Tool.
+        captureState = "active";
+        captureText = t("steps.capture.sent");
       } else if (!cap!.finished) {
         captureState = "active";
         captureText = t("steps.capture.active", { shots: cap!.shots, expected: cap!.expected });

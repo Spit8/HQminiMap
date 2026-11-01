@@ -63,6 +63,8 @@ export interface LiveStatus {
   camera: { x: number; y: number } | null;
   /** Size of the game view in pixels (= its screenshots), from the game itself. */
   screen: { w: number; h: number } | null;
+  /** Terrain fingerprint of the game being played (collect_terrain.fingerprint), null for older mods. */
+  terrain: number[] | null;
   /** Format of the running mod (null = before format 3). */
   format: number | null;
 }
@@ -298,6 +300,7 @@ export function parseStatus(text: string): LiveStatus | null {
     cmd: Object.keys(cmd).length ? { seq: num(cmd.seq), ok: cmd.ok === true, error: typeof cmd.error === "string" ? cmd.error : null } : null,
     jobs, camera: Object.keys(cam).length ? { x: num(cam.x), y: num(cam.y) } : null,
     screen: num(scr.w) > 0 && num(scr.h) > 0 ? { w: Math.round(num(scr.w)), h: Math.round(num(scr.h)) } : null,
+    terrain: arr(root.terrain).length ? arr(root.terrain).map((v) => num(v, NaN)) : null,
     format: typeof root.format === "number" ? root.format : null,
   };
 }
@@ -309,8 +312,11 @@ export function parseStatus(text: string): LiveStatus | null {
 export type LiveCommand =
   | { seq: number; action: "teleport"; x: number; y: number; dist: number }
   | { seq: number; action: "focus"; x: number; y: number; dist: number; kind: string; id: number; open: boolean }
-  /** Start the scan scheduled by the app (capture_plan + cutscene, written just before). */
-  | { seq: number; action: "scan" };
+  /**
+   * Capture lighting while the player records the scan in the Camera Tool (HQ-053): on = no clouds,
+   * time of day timeSec on day `day`, calendar stopped; off = the player's lighting back.
+   */
+  | { seq: number; action: "lighting"; on: boolean; timeSec?: number; day?: number };
 
 /** Every command also carries `at`: when the app sent it (unix s); the mod drops stale ones. */
 export type StampedCommand = LiveCommand & { at?: number };

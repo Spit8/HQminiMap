@@ -56,7 +56,7 @@ function data()
 							},
 							builtin.ProgressBar {
 								value = (function()
-	-- Evaluated during the Window render: installs the capture tick (react.onStep) here.
+	-- Evaluated during the Window render: installs the window pump (react.onStep) here.
 	if type(handlers.bindWindow) == "function" then
 		return handlers.bindWindow(react, progress, status)
 	end

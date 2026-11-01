@@ -20,6 +20,24 @@ local function onWater(pos)
 	return ok and w == true
 end
 
+--- Terrain fingerprint: ground heights (m, 0.1 m) on a 3×3 lattice at 25/50/75 % of the map, in
+--- the order x outer, y inner. Written at export and in the live status: the app compares the two
+--- to tell an export that no longer matches the game (another map, terrain changed since).
+function M.fingerprint(bounds)
+	bounds = bounds or M.getBounds()
+	if bounds == nil then
+		return nil
+	end
+	local out = {}
+	for _, fx in ipairs({ 0.25, 0.5, 0.75 }) do
+		for _, fy in ipairs({ 0.25, 0.5, 0.75 }) do
+			local h = heightAt(vec2(bounds.minX + fx * bounds.width, bounds.minY + fy * bounds.height))
+			out[#out + 1] = math.floor(h * 10 + 0.5) / 10
+		end
+	end
+	return out
+end
+
 function M.getBounds()
 	local ok, bbox = pcall(function()
 		return api.engine.terrain.getBoundingBox()

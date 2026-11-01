@@ -33,10 +33,6 @@ local function settingsMod()
 	return requireHq "hqminimap::/hqminimap/settings.lua"
 end
 
-local function captureMod()
-	return requireHq "hqminimap::/hqminimap/capture.lua"
-end
-
 --- Push settings progress / status into the window state (coarse progress steps).
 local function syncState()
 	local settings = settingsMod()
@@ -66,45 +62,8 @@ local function setStatus(text)
 	syncState()
 end
 
--- Watch for a new grid written by the app (~every 1.5 s of wall clock, every PLAN_CHECK_FRAMES
--- frames without os.time): announce it in the window status.
-local PLAN_CHECK_SEC = 1.5
-local PLAN_CHECK_FRAMES = 90
-local planCheckAt = nil
-local planCheckFrame = 0
-local seenPlanStamp = nil
-
-local function checkNewPlan(capture)
-	local io_util = requireHq "hqminimap::/hqminimap/io_util.lua"
-	local wall = io_util and io_util.nowUnix() or nil
-	planCheckFrame = planCheckFrame + 1
-	if wall ~= nil then
-		if planCheckAt ~= nil and wall - planCheckAt < PLAN_CHECK_SEC then
-			return
-		end
-		planCheckAt = wall
-	elseif planCheckFrame < PLAN_CHECK_FRAMES then
-		return
-	end
-	planCheckFrame = 0
-	local settings = settingsMod()
-	if io_util == nil or settings == nil then
-		return
-	end
-	local plan = io_util.loadTable("capture_plan")
-	local stamp = plan and plan.planStamp
-	if stamp == nil or stamp == seenPlanStamp then
-		return
-	end
-	seenPlanStamp = stamp
-	if stamp ~= settings.getLastCapturedStamp() then
-		setStatus(handlers.t("status_new_plan", plan.nY or 0, plan.nX or 0, (plan.nX or 0) * (plan.nY or 0)))
-	end
-end
-
--- Live data, app commands (the scan is started from the app) and the scan itself: ticked by the
--- mod-button pump (always displayed), so they run with the window closed; the window pump only
--- takes over when the button pump is not running.
+-- Live data, app commands and the scan lighting: ticked by the mod-button pump (always displayed),
+-- so they run with the window closed; the window pump only takes over when the button pump is not running.
 local buttonPumpFrame = 0
 -- buttonPumpFrame seen at the previous window step.
 local windowPumpFrame = 0
@@ -122,14 +81,12 @@ local function liveTick()
 	end
 end
 
---- One frame of work: live data / commands, then the scan (or the watch for a new grid).
+--- One frame of work: live data / commands, then the scan lighting's safety restore.
 local function pump()
 	liveTick()
-	local capture = captureMod()
-	if capture ~= nil and capture.isBusy() then
-		pcall(capture.tick)
-	elseif capture ~= nil then
-		pcall(checkNewPlan, capture)
+	local lighting = requireHq "hqminimap::/hqminimap/lighting.lua"
+	if lighting ~= nil then
+		pcall(lighting.tick)
 	end
 	pcall(syncState)
 end
@@ -182,7 +139,7 @@ function handlers.statusText(status)
 end
 
 --- Called from the ProgressBar value during the Window render: keeps the state refs and
---- (re)registers the capture tick. Returns the progress value to display.
+--- (re)registers the window pump. Returns the progress value to display.
 function handlers.bindWindow(react, progress, status)
 	if react ~= nil and lastReact == nil then
 		lastReact = react
@@ -202,12 +159,6 @@ function handlers.bindWindow(react, progress, status)
 		if type(react.onUnmount) == "function" then
 			pcall(function()
 				react.onUnmount(function()
-					-- Without the button pump, the scan stops with the window: abort it cleanly.
-					local capture = captureMod()
-					-- The button pump stopped (its frame did not move since the last window step).
-					if buttonPumpFrame == windowPumpFrame and capture ~= nil and capture.isBusy() then
-						pcall(capture.abort, handlers.t("err_window_closed"))
-					end
 					pumpLogged = false
 				end)
 			end)
@@ -218,11 +169,6 @@ end
 
 --- "Exporter la carte": map.lua + heightmap.lua for the HQminiMap app.
 function handlers.onExport()
-	local capture = captureMod()
-	if capture ~= nil and capture.isBusy() then
-		setStatus(handlers.t("status_busy_export"))
-		return
-	end
 	local export_map = requireHq "hqminimap::/hqminimap/export_map.lua"
 	if export_map == nil then
 		setStatus(handlers.t("status_module_missing", "export_map"))

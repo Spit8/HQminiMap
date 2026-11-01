@@ -21,7 +21,7 @@
 
 ![Le visualiseur HQminiMap : orthophoto de la carte avec lignes, gares et véhicules](captures/Viewer_FR.png)
 
-HQminiMap photographie ta carte vue du dessus, assemble les images en une **orthophoto** nette et l'affiche
+HQminiMap photographie ta carte vue du dessus avec la Camera Tool du jeu, assemble les images en une **orthophoto** nette et l'affiche
 dans un visualiseur rapide, avec **villes, lignes, gares, véhicules, industries et entrepôts** mis à jour en
 direct depuis ta partie. Zoome jusqu'au pixel, filtre ce qui compte, déplace la caméra du jeu d'un double-clic
 et exporte de belles images de ta carte.
@@ -31,7 +31,7 @@ et exporte de belles images de ta carte.
 | | |
 |---|---|
 | ![GridLab](captures/GridLab_FR.png) | ![Fond de carte simple](captures/Darkmode_FR.png) |
-| **Scanne ta carte en un clic.** Choisis un mode (Simple, x4, x16 ou x64 images) : GridLab règle la grille, la caméra et l'éclairage pour ta carte et ta résolution. Le scan se lance en jeu depuis l'app. | **Lis ton réseau d'un coup d'œil.** Affiche l'orthophoto, ou passe à un fond de carte épuré (fond noir, eau en bleu, contour de la carte) qui fait ressortir tes lignes. |
+| **Scanne ta carte en quelques secondes.** Choisis une qualité (Low, Medium, High, Very high ou Ultra) : GridLab règle la taille de sortie de la Camera Tool, la grille, la caméra et l'éclairage pour ta carte. Tu enregistres le scan avec la Camera Tool du jeu ; l'app récupère les images toute seule. | **Lis ton réseau d'un coup d'œil.** Affiche l'orthophoto, ou passe à un fond de carte épuré (fond noir, eau en bleu, contour de la carte) qui fait ressortir tes lignes. |
 | ![Relief en couleurs](captures/Heatmap_relief_FR.png) | ![Relief en couleurs et courbes de niveau, avec la fiche d'une ligne](captures/Heatmap%26Outline_relief_FR.png) |
 | **Vois le terrain.** Colore la carte selon l'altitude, trace les courbes de niveau, ou les deux, avec ta propre échelle de couleurs. | **Clique sur tout.** Chaque objet a sa fiche : chiffres, stocks, historique, et les boutons *Cadrer*, *Masquer*, *Téléporter ici* et *Ouvrir en jeu*. |
 
@@ -50,16 +50,18 @@ HQminiMap a deux parties qui communiquent par fichiers, dans le dossier de donn�
 ```
  Transport Fever 3                         Application HQminiMap
 ┌────────────────────────┐   fichiers     ┌──────────────────────────────────────┐
-│ mod HQminiMap           │  données TF3   │ GridLab  grille, captures → ortho    │
+│ mod HQminiMap           │  données TF3   │ GridLab  trajectoire, images → ortho │
 │  • export de la carte   │ ─────────────► │                                      │
-│  • captures vues du haut│                │ Visualiseur  ortho + données en      │
+│  • éclairage du scan    │                │ Visualiseur  ortho + données en      │
 │  • données en direct    │ ◄───────────── │              direct, filtres, export │
-└────────────────────────┘ scan, réglages,└──────────────────────────────────────┘
-                            caméra
+│ Camera Tool (le jeu)    │ trajectoire,   │                                      │
+│  • enregistre les images│ éclairage,     │                                      │
+└────────────────────────┘ caméra         └──────────────────────────────────────┘
 ```
 
-- **Le mod** (dans le jeu) exporte le contour et le relief de la carte, prend les captures vues du dessus et publie les données de ta partie.
-- **L'app** (sur ton ordinateur) prépare le scan, calcule l'orthophoto et affiche le tout dans le visualiseur.
+- **Le mod** (dans le jeu) exporte le contour et le relief de la carte, règle l'éclairage du scan (sans nuages, heure figée) et publie les données de ta partie.
+- **La Camera Tool du jeu** enregistre le scan : l'app écrit la trajectoire de la caméra dans le dossier `keyframes` du jeu, tu la charges et l'enregistres, et les images arrivent dans le dossier `recordings` du jeu.
+- **L'app** (sur ton ordinateur) prépare le scan, récupère les images enregistrées, calcule l'orthophoto et affiche le tout dans le visualiseur.
 
 ## Installation
 
@@ -102,12 +104,16 @@ Télécharge le fichier de ton système depuis la page [Releases](https://github
 
 ### Construis ta carte
 1. **Dans le jeu :** clique sur le bouton HQminiMap de la barre du bas, puis **Exporter la carte**.
-2. **Dans l'app, GridLab** (ouvert au premier lancement) : choisis un **mode de capture** :
-   - **Simple** (environ 1 image, très rapide), **x4**, **x16** ou **x64** (environ 64 images, le plus de détail) ;
-   - le résumé donne le nombre d'images, la taille de l'orthophoto et le temps total ;
-   - les **Réglages avancés** permettent de changer la résolution du jeu (détectée sur ta dernière capture d'écran), l'altitude, le champ de vision, la grille, l'éclairage et l'interpolation.
-3. Clique sur **Scanner la carte en jeu**. Le scan démarre aussitôt dans ta partie ; inutile d'ouvrir la fenêtre du mod.
-4. L'app récupère les captures, **calcule l'orthophoto toute seule** et l'ouvre dans le **Visualiseur**. La barre des **Étapes**, en haut, montre où tu en es.
+2. **Dans l'app, GridLab** (ouvert au premier lancement) : choisis une **qualité** :
+   - **Low** (4 m par pixel, très rapide), **Medium** (2 m/px), **High** (1 m/px), **Very high** (0,7 m/px) ou **Ultra** (0,5 m/px, le plus de détail). L'app choisit la taille de sortie de la Camera Tool (jusqu'à 3840 × 2160) et le nombre d'images qui atteignent ce détail en capturant le moins possible ;
+   - le résumé donne le détail, la taille de sortie à régler dans la Camera Tool, le nombre d'images, la taille de l'orthophoto et le temps total ;
+   - les **Réglages avancés** permettent de choisir toi-même la taille de sortie et la grille (nombre de captures), ainsi que l'altitude, le champ de vision, l'éclairage et l'interpolation.
+3. Clique sur **Préparer le scan**. L'app écrit la trajectoire `hqminimap_scan` dans le dossier `keyframes` du jeu, et le mod règle l'éclairage du scan dans ta partie.
+4. **Dans le jeu, dans la Camera Tool** (si tu ne la vois pas : options du jeu → **Activer l'outil de caméra avancé**) :
+   - **Load** `hqminimap_scan` ;
+   - règle la taille de sortie affichée par GridLab, **30 FPS**, PNG ou TGA ;
+   - **Start Recording**. La Camera Tool enregistre au plus 299 images par trajectoire : un très gros scan est découpé en 3 trajectoires au plus (`hqminimap_scan_1`, `_2`, `_3`), à charger et enregistrer l'une après l'autre.
+5. L'app récupère les images dans le dossier `recordings` du jeu, rend son éclairage au jeu, **calcule l'orthophoto toute seule** (avec une fine bande au-delà du bord de la carte, pour voir que rien n'est coupé) et l'ouvre dans le **Visualiseur**. La barre des **Étapes**, en haut, montre où tu en es.
 
 ### Explore-la dans le Visualiseur
 - Zoom jusqu'au pixel, rotation, **Plein écran** (touche **F**), **Ajuster** pour voir toute la carte (touche **0**).

@@ -7,7 +7,7 @@
   ],
   "name": "HQminiMap",
   "summary": "High-res map and live data of your game, in the free HQminiMap desktop app",
-  "description": "Exports the map, scans it from above and streams your live game data to the free HQminiMap desktop app, which builds a high-resolution orthophoto and an interactive live map.\nGet the app: https://github.com/Spit8/HQminiMap/releases/latest",
+  "description": "Exports the map, sets the scan lighting while the game's Camera Tool records the map from above, and streams your live game data to the free HQminiMap desktop app, which builds a high-resolution orthophoto and an interactive live map.\nGet the app: https://github.com/Spit8/HQminiMap/releases/latest",
   "localization": {
     "fr": {
       "summary": "Carte haute résolution et données en direct de ta partie, dans l'app gratuite HQminiMap"

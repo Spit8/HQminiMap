@@ -7,7 +7,7 @@
  * Each output pixel comes from the tile whose centre is nearest per axis (least parallax), with a
  * 3×3 neighbour fallback when the point falls outside that image. Pure: no DOM, no I/O.
  */
-import { heightAt, seqOf } from "./geometry";
+import { heightAt, orthoPad, seqOf } from "./geometry";
 import type { Heightmap, PlanInfo } from "./lua";
 
 export const INTERPS = ["lanczos3", "bicubic", "bilinear", "nearest"] as const;
@@ -129,6 +129,20 @@ export interface OrthoStats {
   fallback: number;
 }
 
+/** World extent of an ortho: X rows from minX, Y columns from minY (m). */
+export interface OrthoExtent {
+  minX: number;
+  minY: number;
+  width: number;
+  height: number;
+}
+
+/** The map's extent grown on every side by the band (the run's plan.orthoPad; orthoPad() by default). */
+export function paddedExtent(hm: Pick<Heightmap, "minX" | "minY" | "width" | "height">, band?: number): OrthoExtent {
+  const pad = band ?? orthoPad(hm.width, hm.height);
+  return { minX: hm.minX - pad, minY: hm.minY - pad, width: hm.width + 2 * pad, height: hm.height + 2 * pad };
+}
+
 /** Render geometry for one run; renderBand() fills output rows using already-decoded tiles. */
 export class OrthoRenderer {
   readonly outW: number;
@@ -140,31 +154,42 @@ export class OrthoRenderer {
   private readonly ys: number[];
   private readonly iyOfCol: Int32Array;
   private readonly sample: Sampler;
+  /** World extent of the output (the map plus its band past the edges); heights stay the heightmap's. */
+  readonly ext: OrthoExtent;
 
   constructor(
     readonly plan: PlanInfo,
     readonly hm: Heightmap,
     readonly gsd: number,
     interp: Interp = "lanczos3",
+    ext?: OrthoExtent,
   ) {
+    this.ext = ext ?? { minX: hm.minX, minY: hm.minY, width: hm.width, height: hm.height };
     this.fy = plan.screenH / 2 / Math.tan((plan.fovV * Math.PI) / 180 / 2);
     this.fx = this.fy / plan.pixelAspect;
     this.xs = [];
     this.ys = [];
     for (let ix = 0; ix < plan.nX; ix++) this.xs.push(plan.centers[ix].x);
     for (let iy = 0; iy < plan.nY; iy++) this.ys.push(plan.centers[iy * plan.nX].y);
-    this.outW = Math.max(1, Math.round(hm.height / gsd)); // columns ↔ world Y
-    this.outH = Math.max(1, Math.round(hm.width / gsd)); // rows ↔ world X
+    this.outW = Math.max(1, Math.round(this.ext.height / gsd)); // columns ↔ world Y
+    this.outH = Math.max(1, Math.round(this.ext.width / gsd)); // rows ↔ world X
     this.iyOfCol = new Int32Array(this.outW);
-    for (let p = 0; p < this.outW; p++) this.iyOfCol[p] = nearestIndex(this.ys, hm.minY + (p + 0.5) * gsd);
+    for (let p = 0; p < this.outW; p++) this.iyOfCol[p] = nearestIndex(this.ys, this.ext.minY + (p + 0.5) * gsd);
     this.sample = makeSampler(interp);
   }
 
-  /** Display seqs (tile_pXX_SSS) the rows [q0, q0+rows) may read: nearest row ±1, all columns. */
+  /**
+   * Display seqs (tile_pXX_SSS) the rows [q0, q0+rows) may read, all columns: their nearest image
+   * rows, plus the one neighbour on the side of the seam they approach (fallback when a point falls
+   * outside its nearest image). Not both neighbours: a 7680×4320 image weighs 133 MB decoded.
+   */
   seqsForRows(q0: number, rows: number): number[] {
-    const a = nearestIndex(this.xs, this.hm.minX + (q0 + 0.5) * this.gsd);
-    const b = nearestIndex(this.xs, this.hm.minX + (q0 + rows - 0.5) * this.gsd);
-    const lo = Math.max(0, Math.min(a, b) - 1), hi = Math.min(this.plan.nX - 1, Math.max(a, b) + 1);
+    const X0 = this.ext.minX + (q0 + 0.5) * this.gsd, X1 = this.ext.minX + (q0 + rows - 0.5) * this.gsd;
+    const a = nearestIndex(this.xs, X0), b = nearestIndex(this.xs, X1);
+    // Neighbour of image row k towards X (index 0 = largest X).
+    const toward = (k: number, X: number) => (X > this.xs[k] ? k - 1 : k + 1);
+    const ks = [a, b, toward(a, X0), toward(b, X1)];
+    const lo = Math.max(0, Math.min(...ks)), hi = Math.min(this.plan.nX - 1, Math.max(...ks));
     const out: number[] = [];
     for (let ix = lo; ix <= hi; ix++) {
       for (let iy = 0; iy < this.plan.nY; iy++) out.push(seqOf(this.plan.nX, this.plan.nY, ix, iy));
@@ -180,10 +205,10 @@ export class OrthoRenderer {
       this.sample(tile(seqOf(plan.nX, plan.nY, ix, iy)),
         W / 2 + (fx * (Y - ys[iy])) / d, H / 2 + (fy * (X - xs[ix])) / d, out, o);
     for (let r = 0; r < rows; r++) {
-      const X = hm.minX + (q0 + r + 0.5) * gsd;
+      const X = this.ext.minX + (q0 + r + 0.5) * gsd;
       const ixN = nearestIndex(xs, X);
       for (let p = 0; p < this.outW; p++) {
-        const Y = hm.minY + (p + 0.5) * gsd;
+        const Y = this.ext.minY + (p + 0.5) * gsd;
         const d = zEye - heightAt(hm, X, Y);
         const o = (r * this.outW + p) * 4;
         const iyN = this.iyOfCol[p];

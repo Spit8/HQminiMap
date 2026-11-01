@@ -12,13 +12,15 @@
   import { rampColor } from "$lib/core/relief";
   import type { ReliefInfo } from "./relief";
 
-  let { all, shown, reliefInfo, viewInfo, hasRelief, hasOrtho, names, selectedKey, onselect }: {
+  let { all, shown, reliefInfo, viewInfo, viewInfoTitle, hasRelief, hasOrtho, names, selectedKey, onselect }: {
     /** Unfiltered data (lists, totals). */
     all: LiveData;
     /** Contour interval drawn and the altitudes of the colour ramp (legend). */
     reliefInfo: ReliefInfo;
     /** Image size and resolution (or map size) and zoom, at the bottom of the panel. */
     viewInfo: string;
+    /** Tooltip of viewInfo (ortho size in pixels). */
+    viewInfoTitle?: string;
     /** A heightmap is available for the contours. */
     hasRelief: boolean;
     /** An ortho is shown (its image can be switched off). */
@@ -494,7 +496,7 @@
 
   {@render section("legend", t("lp.legend"), legendBody, hideButton)}
   {@render section("layers", t("lp.title"), layersBody, null)}
-  {#if viewInfo}<footer class="vinfo dim">{viewInfo}</footer>{/if}
+  {#if viewInfo}<footer class="vinfo dim" title={viewInfoTitle}>{viewInfo}</footer>{/if}
   </div>
 </aside>
 

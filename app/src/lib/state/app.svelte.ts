@@ -2,15 +2,18 @@
  * App-wide state (Svelte 5 runes): game paths, the map exported by the mod (auto-reloaded when
  * map.lua changes) and the capture config. Persisted settings live in localStorage.
  */
+import { CAMTOOL_MAX_PX } from "$lib/core/png";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { parseGameBuild } from "$lib/core/gamebuild";
 import { DEFAULT_CONFIG, type MosaicConfig } from "$lib/core/geometry";
+import { LEGACY_MODES } from "$lib/core/modes";
 import {
-  luaNum, luaStr, parseBounds, parseCaptureIndex, parseHeightmap, parseMapCells, parsePlan, parseWaterGrid, type Bounds, type Heightmap,
+  luaNum, luaNumList, luaStr, parseBounds, parseHeightmap, parseMapCells, parsePlan, parseWaterGrid, type Bounds, type Heightmap,
 } from "$lib/core/lua";
 import { fileStat, joinPath, readText } from "$lib/platform/fsx";
 import { capturePlanPath, detectUserdata, exportFile, gamePaths, type GamePaths } from "$lib/platform/paths";
+import { runs } from "./runs.svelte";
 
 const LS_SETTINGS = "hq.settings";
 const LS_CONFIG = "hq.config";
@@ -20,6 +23,10 @@ export interface MapData {
   bounds: Bounds;
   hm: Heightmap;
   exportedAt: number | null;
+  /** Written by a mod before 1.0.1 (<UD>/hqminimap): before the Camera Tool scan, maybe of another game. */
+  legacy: boolean;
+  /** Terrain fingerprint of the export (null before the mod wrote one). */
+  fingerprint: number[] | null;
   climateId: string | null;
   mapPath: string;
   mapMtimeMs: number;
@@ -31,6 +38,9 @@ export interface CapturePlanInfo {
   nX: number;
   nY: number;
   stamp: number;
+  /** Camera Tool output size the scan was planned for. */
+  screenW: number;
+  screenH: number;
 }
 
 export interface LastCapture {
@@ -42,9 +52,17 @@ export interface LastCapture {
   error: string | null;
 }
 
-/** A config saved before the capture modes was set by hand: it stays as it is (custom mode). */
+/**
+ * A config saved before the capture modes was set by hand: it stays as it is (custom mode). Modes
+ * saved before the quality levels (simple, x4, x16, x64) become the matching level (HQ-055); the
+ * output-size detection of 1.0.0 is dropped.
+ */
 function withMode(cfg: MosaicConfig, saved: boolean): MosaicConfig {
-  return cfg.MODE || !saved ? cfg : { ...cfg, MODE: "custom" };
+  const { SCREEN_AUTO: _a, SCREEN_DETECTED: _d, ...rest } = cfg as MosaicConfig & Record<string, unknown>;
+  const c = rest as MosaicConfig;
+  const legacy = LEGACY_MODES[c.MODE as string];
+  if (legacy) return { ...c, MODE: legacy };
+  return c.MODE || !saved ? c : { ...c, MODE: "custom" };
 }
 
 function hasSaved(key: string): boolean {
@@ -55,10 +73,15 @@ function hasSaved(key: string): boolean {
   }
 }
 
-/** Capture timing is not user-tunable any more: drop overrides saved by earlier versions. */
+/** Screenshot timings saved by versions before the Camera Tool scan (HQ-053): dropped. */
+/** A saved output bigger than the largest offered (7680×4320 before HQ-059) falls back to 3840×2160. */
+function withinCamToolOutputs(cfg: MosaicConfig): MosaicConfig {
+  return cfg.screenW * cfg.screenH > CAMTOOL_MAX_PX ? { ...cfg, screenW: 3840, screenH: 2160 } : cfg;
+}
+
 function withoutTimingOverrides(cfg: MosaicConfig): MosaicConfig {
-  const { SEG_DUR: _s, SHOT_OFFSET: _o, ENV_SETTLE_SEC: _e, SPEED_PRESET: _p, ...rest } = cfg;
-  return rest;
+  const { SEG_DUR: _s, SHOT_OFFSET: _o, ENV_SETTLE_SEC: _e, SPEED_PRESET: _p, ...rest } = cfg as MosaicConfig & Record<string, unknown>;
+  return rest as MosaicConfig;
 }
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -91,7 +114,7 @@ class AppState {
   candidates = $state<string[]>([]);
   /** Game build read from <UD>/crash_dump/stdout.txt (null: unknown). */
   gameBuild = $state<number | null>(null);
-  config = $state<MosaicConfig>(withMode(withoutTimingOverrides(loadJson(LS_CONFIG, DEFAULT_CONFIG)), hasSaved(LS_CONFIG)));
+  config = $state<MosaicConfig>(withMode(withinCamToolOutputs(withoutTimingOverrides(loadJson(LS_CONFIG, DEFAULT_CONFIG))), hasSaved(LS_CONFIG)));
   map = $state<MapData | null>(null);
   /** Translation key of the map loading problem, if any. */
   mapError = $state<"map.unreadable" | "map.noRelief" | null>(null);
@@ -100,10 +123,17 @@ class AppState {
   paths = $derived<GamePaths | null>(
     this.settings.userdata ? gamePaths(this.settings.userdata, this.settings.modDir || undefined) : null,
   );
-  /** capture_plan.lua the mod plays at the next scan (null: none written yet). */
+  /** Plan of the last scan GridLab wrote (null: none written yet). */
   capturePlan = $state<CapturePlanInfo | null | undefined>(undefined);
-  /** Last capture seen in capture_index.lua. */
-  lastCapture = $state<LastCapture | null>(null);
+  /** Run of the last scan (Camera Tool frames collected so far). */
+  lastCapture = $derived<LastCapture | null>(
+    runs.live
+      ? {
+          startedAt: runs.live.startedAt, planStamp: runs.live.startedAt, finished: runs.live.finished,
+          shots: runs.live.collected, expected: runs.live.expected, error: runs.live.error,
+        }
+      : null,
+  );
   private timer: ReturnType<typeof setInterval> | null = null;
   private loading = false;
 
@@ -124,30 +154,10 @@ class AppState {
     }
   }
 
-  private idxMtime = 0;
-  /** Re-read capture_plan.lua (on change) and capture_index.lua: drives the workflow steps. */
+  /** Re-read the plan of the last scan (on change): drives the workflow steps. */
   async refreshCapture(): Promise<void> {
     const p = this.paths;
     if (!p) return;
-    // Read again only when it changed (this runs every 1.5 s).
-    const idxPath = await exportFile(p, "capture_index");
-    const idxStat = await fileStat(idxPath);
-    const changedIdx = !!idxStat && idxStat.mtimeMs !== this.idxMtime;
-    const idxText = changedIdx ? await readText(idxPath) : null;
-    // Being written (empty): read again next time.
-    if (idxText) this.idxMtime = idxStat!.mtimeMs;
-    if (idxStat && !idxText) {
-      /* unchanged */
-    } else if (idxText) {
-      const idx = parseCaptureIndex(idxText);
-      const next: LastCapture = {
-        startedAt: idx.startedAt, planStamp: idx.planStamp, finished: idx.finishedAt != null,
-        shots: idx.shotsTaken, expected: idx.nX * idx.nY * idx.pitchCount, error: idx.error,
-      };
-      if (JSON.stringify(next) !== JSON.stringify(this.lastCapture)) this.lastCapture = next;
-    } else if (this.lastCapture) {
-      this.lastCapture = null;
-    }
     const path = capturePlanPath(p);
     const st = await fileStat(path);
     if (!st) {
@@ -160,6 +170,7 @@ class AppState {
     const stamp = luaNum(text, "M\\.planStamp");
     this.capturePlan = {
       text, mtimeMs: st.mtimeMs, nX: pl?.nX ?? 0, nY: pl?.nY ?? 0, stamp: Number.isFinite(stamp) ? stamp : 0,
+      screenW: pl?.screenW ?? 0, screenH: pl?.screenH ?? 0,
     };
   }
 
@@ -262,6 +273,8 @@ class AppState {
       this.map = {
         bounds, hm, mapPath, mapMtimeMs: st.mtimeMs,
         exportedAt: Number.isFinite(exported) ? exported : null,
+        legacy: !mapPath.replace(/\\/g, "/").includes("/towns_industries/"),
+        fingerprint: luaNumList(mapText, "fingerprint").length ? luaNumList(mapText, "fingerprint") : null,
         climateId: luaStr(mapText, "climateId"),
       };
       this.mapError = null;

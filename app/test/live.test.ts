@@ -83,8 +83,9 @@ describe("request", () => {
     });
   });
 
-  it("carries the scan command started from GridLab", () => {
-    const text = renderRequest({ enabled: false, intervals: DEFAULT_INTERVALS, cmd: { seq: 7, action: "scan" } });
-    expect((parseUserdata(text) as { cmd: unknown }).cmd).toEqual({ seq: 7, action: "scan" });
+  it("carries the lighting command sent with a scan from GridLab", () => {
+    const cmd = { seq: 7, action: "lighting" as const, on: true, timeSec: 36000, day: 171 };
+    const text = renderRequest({ enabled: false, intervals: DEFAULT_INTERVALS, cmd });
+    expect((parseUserdata(text) as { cmd: unknown }).cmd).toEqual(cmd);
   });
 });

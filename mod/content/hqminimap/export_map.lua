@@ -42,6 +42,7 @@ function M.run()
 		exportedAt = exportedAt,
 		bounds = bounds,
 		gameMap = meta,
+		fingerprint = collect_terrain.fingerprint(bounds),
 		terrain = {
 			gridN = grid.gridN,
 			stepX = grid.stepX,

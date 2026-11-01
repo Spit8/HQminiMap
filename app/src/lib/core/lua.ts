@@ -152,52 +152,26 @@ export function parseMapCells(text: string): Heightmap | null {
   };
 }
 
-/** Terrain source label written in mosaic_plan.lua (reference: "heightmap_<n>" | "map_cells"). */
-export function terrainSourceLabel(hm: Heightmap): string {
-  return hm.source === "heightmap" ? `heightmap_${hm.n}` : "map_cells";
-}
-
-/** capture_index.lua (mod capture.lua): the fields the tile watcher needs. */
-export interface CaptureIndex {
-  startedAt: number | null;
-  finishedAt: number | null;
-  nX: number;
-  nY: number;
-  pitchCount: number;
-  shotsTaken: number;
-  /** planStamp of the capture_plan.lua the capture played (null for older mods). */
-  planStamp: number | null;
-  /** Wall time (unix s) of each screenshot, capture order; empty for older indexes. */
-  shotTimes: number[];
-  /** The `shotTimes` key is in the file (an empty list is a scan still settling, not an old mod). */
-  hasShotTimes: boolean;
-  error: string | null;
-}
-
 /** Flat numeric list `key = { a, b, … }` (or `{ [1] = a, … }`), [] if absent. */
 export function luaNumList(text: string, key: string): number[] {
   const m = text.match(new RegExp(`(?:^|[\\s,{.])${key}\\s*=\\s*\\{([^{}]*)\\}`, "m"));
   if (!m) return [];
-  return [...m[1].replace(/\[\d+\]\s*=/g, "").matchAll(/[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/g)].map((v) => +v[0]);
+  return [...m[1]!.replace(/\[\d+\]\s*=/g, "").matchAll(/[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/g)].map((v) => +v[0]);
 }
 
-export function parseCaptureIndex(text: string): CaptureIndex {
-  const num = (k: string) => {
-    const v = luaNum(text, k);
-    return Number.isFinite(v) ? v : null;
-  };
-  return {
-    startedAt: num("startedAt"),
-    finishedAt: num("finishedAt"),
-    nX: num("nX") ?? 0,
-    nY: num("nY") ?? 0,
-    pitchCount: num("pitchCount") ?? 1,
-    shotsTaken: num("shotsTaken") ?? 0,
-    shotTimes: luaNumList(text, "shotTimes"),
-    hasShotTimes: /(?:^|[\s,{])shotTimes\s*=/.test(text),
-    planStamp: num("planStamp"),
-    error: luaStr(text, "error"),
-  };
+/**
+ * Does a map export still describe the game being played? Compares the terrain fingerprints of the
+ * export and of the live status (9 heights): any height off by more than `tolM` → false. Null when
+ * either is missing (older mod, game not running).
+ */
+export function sameTerrain(exported: number[] | null, live: number[] | null, tolM = 1): boolean | null {
+  if (!exported?.length || !live?.length || exported.length !== live.length) return null;
+  return exported.every((h, i) => Math.abs(h - live[i]!) <= tolM);
+}
+
+/** Terrain source label written in mosaic_plan.lua (reference: "heightmap_<n>" | "map_cells"). */
+export function terrainSourceLabel(hm: Heightmap): string {
+  return hm.source === "heightmap" ? `heightmap_${hm.n}` : "map_cells";
 }
 
 /** mosaic_plan.lua → what TileLab's ortho needs (camera + exact lattice). */
@@ -212,6 +186,10 @@ export interface PlanInfo {
   gsdX: number;
   gsdY: number;
   centers: { x: number; y: number }[];
+  /** Camera Tool fovY key of the paths (absent on plans written before the Camera Tool). */
+  fovY?: number;
+  /** Band the images cover past the map edges, m (absent on older plans). */
+  orthoPad?: number;
 }
 
 export function parsePlan(text: string): PlanInfo | null {
@@ -227,6 +205,10 @@ export function parsePlan(text: string): PlanInfo | null {
     nX: g("nX"), nY: g("nY"), zEye: g("zEye"), fovV: g("fovV"), pixelAspect: g("pixelAspect"),
     screenW: g("screenW"), screenH: g("screenH"), gsdX: g("gsdX"), gsdY: g("gsdY"), centers,
   };
+  const fovY = g("fovY");
+  if (Number.isFinite(fovY)) plan.fovY = fovY;
+  const pad = g("orthoPad");
+  if (Number.isFinite(pad) && pad >= 0) plan.orthoPad = pad;
   const ok = plan.nX >= 1 && plan.nY >= 1 && centers.length === plan.nX * plan.nY
     && [plan.zEye, plan.fovV, plan.screenW, plan.screenH].every(Number.isFinite);
   if (!ok) return null;

@@ -1,7 +1,8 @@
 /**
- * Screen resolutions: size of a PNG read from its header (IHDR, no decoding), common game
+ * Capture sizes: size of a PNG or TGA read from its header (no decoding), common output
  * resolutions and their aspect ratios.
  */
+import { tgaSize } from "./tga";
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -16,7 +17,23 @@ export function pngSize(bytes: ArrayLike<number>): { width: number; height: numb
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
-/** Common game resolutions (GridLab presets). */
+/** Width × height of a PNG or a true-colour TGA (Camera Tool frames), or null. */
+export function imageSize(bytes: ArrayLike<number>): { width: number; height: number } | null {
+  return pngSize(bytes) ?? tgaSize(bytes);
+}
+
+/**
+ * Camera Tool output sizes offered: the tool records 16:9 sizes only (HQ-055). A bigger output covers
+ * more ground per image: fewer tiles for the same ground resolution. 7680×4320 is left out (HQ-059):
+ * ~2.6 s and 100 MB per frame, 99 tiles at most per path, for little gain.
+ */
+export const CAMTOOL_RESOLUTIONS: [number, number][] = [
+  [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160],
+];
+/** Largest output offered (pixels per frame). */
+export const CAMTOOL_MAX_PX = 3840 * 2160;
+
+/** Common screen resolutions (any shape the geometry must handle). */
 export const RESOLUTIONS: [number, number][] = [
   [1280, 720], [1366, 768], [1600, 900], [1920, 1080], [1920, 1200], [2560, 1080], [2560, 1440],
   [2560, 1600], [3440, 1440], [3840, 1600], [3840, 2160], [5120, 1440], [5120, 2160],

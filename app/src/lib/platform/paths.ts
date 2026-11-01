@@ -6,6 +6,9 @@
  * Since game build 40420/40423 a mod may only read and write the `towns_industries`, `heightmaps` and
  * `mod_presets` userdata folders: every file shared with the mod is
  * `<UD>/towns_industries/hqminimap_<name>.lua` (`sharedFile`). `<UD>/hqminimap` keeps the app's own files.
+ *
+ * The scan goes through the game's Camera Tool (HQ-053): GridLab writes its paths into `<UD>/keyframes`
+ * and the tool records the frames into `<UD>/recordings`.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { fileExists, joinPath } from "./fsx";
@@ -14,13 +17,16 @@ export const MOD_ID = "hqminimap";
 
 export interface GamePaths {
   userdata: string;
-  /** The app's own files (runs, runs_done.json); exports of mod versions before 1.0.1. */
+  /** The app's own files (runs, runs_done.json, capture plan); exports of mod versions before 1.0.1. */
   exportDir: string;
-  /** Files shared with the mod: hqminimap_<name>.lua (map, heightmap, capture plan / index, live data). */
+  /** Files shared with the mod: hqminimap_<name>.lua (map, heightmap, live data). */
   sharedDir: string;
   /** Installed mod root (contains content/hqminimap/). */
   modDir: string;
-  screenshots: string;
+  /** Camera Tool paths (keyframes/<name>.lua), loaded by the player in game. */
+  keyframesDir: string;
+  /** Camera Tool recordings: <name>_<YYYYMMDD_HHMMSS>/<name>_img-N.<tga|png>. */
+  recordingsDir: string;
   /** Collected capture runs (tiles + plan + heightmap + ortho). */
   runsDir: string;
 }
@@ -31,7 +37,8 @@ export function gamePaths(userdata: string, modDir?: string): GamePaths {
     exportDir: joinPath(userdata, MOD_ID),
     sharedDir: joinPath(userdata, "towns_industries"),
     modDir: modDir || joinPath(userdata, "mods", MOD_ID),
-    screenshots: joinPath(userdata, "screenshots"),
+    keyframesDir: joinPath(userdata, "keyframes"),
+    recordingsDir: joinPath(userdata, "recordings"),
     runsDir: joinPath(userdata, MOD_ID, "runs"),
   };
 }
@@ -55,18 +62,23 @@ export async function exportFile(p: GamePaths, name: string): Promise<string> {
   return (await fileExists(legacy)) ? legacy : shared;
 }
 
-/** Capture plan read by the mod at each scan (app.loadUserdata, never cached). */
+/** Plan of the last scan GridLab wrote (the app's own file; copied into its run). */
 export function capturePlanPath(p: GamePaths): string {
-  return sharedFile(p, "capture_plan");
+  return joinPath(p.exportDir, "capture_plan.lua");
 }
 
-/** Plan shipped inside the mod by older app versions (cached by the game: removed on write). */
-export function legacyModPlanPath(p: GamePaths): string {
-  return joinPath(p.modDir, "content", MOD_ID, "mosaic_plan.lua");
+/** Files of the cutscene scan (before HQ-053), removed when a scan is written. */
+export function legacyScanFiles(p: GamePaths): string[] {
+  return [
+    sharedFile(p, "capture_plan"), sharedFile(p, "capture_index"),
+    joinPath(p.modDir, "content", MOD_ID, "mosaic_plan.lua"),
+    joinPath(p.modDir, "content", MOD_ID, "cutscenes", "mosaic_run_p01.lua"),
+  ];
 }
 
-export function cutsceneDir(p: GamePaths): string {
-  return joinPath(p.modDir, "content", MOD_ID, "cutscenes");
+/** Camera Tool path of a scan sequence: `<UD>/keyframes/<name>.lua`. */
+export function keyframesFile(p: GamePaths, name: string): string {
+  return joinPath(p.keyframesDir, `${name}.lua`);
 }
 
 export interface DetectedPaths {

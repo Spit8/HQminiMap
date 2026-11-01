@@ -12,12 +12,12 @@ HQminiMap turns your Transport Fever 3 map into one sharp top-down [b]orthophoto
 [hr][/hr]
 
 [h2]⚠ This mod works with the free HQminiMap app[/h2]
-The mod does the in-game part (map export, screenshots, live data). The map itself is built and shown by the [b]HQminiMap desktop app[/b] (Windows, Linux, macOS), free and open source:
+The mod does the in-game part (map export, scan lighting, live data; the scan images are recorded with the game's Camera Tool). The map itself is built and shown by the [b]HQminiMap desktop app[/b] (Windows, Linux, macOS), free and open source:
 [url=https://github.com/Spit8/HQminiMap/releases/latest]➜ Download the HQminiMap app[/url]
 
 [h2]Features[/h2]
 [list]
-[*][b]One-click map scan[/b] – pick a mode (Simple, x4, x16 or x64 images); the app sets the grid, camera and lighting for your map and your screen resolution, then starts the scan in game.
+[*][b]Map scan in seconds[/b] – pick a quality (Low, Medium, High, Very high or Ultra); the app sets the output size, grid, camera and lighting for your map and writes the camera path; you record it with the game's Camera Tool.
 [*][b]High-resolution orthophoto[/b] – zoom down to the pixel, rotate, full screen, adjust brightness, contrast, saturation and gamma.
 [*][b]Relief[/b] – colour the map by altitude, draw contour lines, or both.
 [*][b]Clean basemap[/b] – black background, blue water and map outline to make your lines stand out.
@@ -37,14 +37,14 @@ The mod does the in-game part (map export, screenshots, live data). The map itse
 [h2]How to use it[/h2]
 [olist]
 [*]In game, click the [b]HQminiMap[/b] button in the bottom bar, then [b]Export map[/b].
-[*]In the app ([b]GridLab[/b]), choose a capture mode.
-[*]Click [b]Scan the map in game[/b]: the scan runs in your game, no need to open the mod window.
-[*]The app builds the orthophoto by itself and opens it in the [b]Viewer[/b]. Enjoy!
+[*]In the app ([b]GridLab[/b]), choose a quality, then click [b]Prepare the scan[/b].
+[*]In game, open the [b]Camera Tool[/b] (if it is missing: game options → [b]Enable Advanced Camera Tool[/b]): [b]Load[/b] hqminimap_scan, set the output size shown by the app and 30 FPS, then [b]Start Recording[/b].
+[*]The app takes the recorded images, builds the orthophoto by itself and opens it in the [b]Viewer[/b]. Enjoy!
 [/olist]
 
 [h2]Good to know[/h2]
 [list]
-[*][b]Script mod:[/b] it only reads your game and takes screenshots; it does not change your world.
+[*][b]Script mod:[/b] it reads your game and sets the lighting during a scan (restored afterwards); it does not change your world.
 [*][b]No server, no account:[/b] the mod and the app talk through files in the game's data folder.
 [*]The live data refresh rates can be tuned in the app ([b]Options → Live data[/b]) to keep big maps smooth.
 [*][b]After a mod update, reload your save[/b]: the game keeps the old mod code until then.
@@ -64,7 +64,7 @@ Open source under the GPL-3.0 license. Transport Fever is a trademark of Urban G
 
 === SCREENSHOTS (captures/Concept, upload in this order; Diapositive1 is the main preview image) ===
 1. Diapositive1 – Scan your map, choose your filter, make a decision: lines, stops and vehicle loads live on the high-res orthophoto.
-2. Diapositive2 – GridLab: game resolution detected automatically, pick a capture mode, then "Scan the map in game".
+2. Diapositive2 – GridLab: pick a quality, then "Prepare the scan" and record it with the game's Camera Tool.
 3. Diapositive3 – The clean orthophoto with town names: zoom to the pixel, teleport the game camera, export the view.
 4. Diapositive4 – Plain basemap (black, water, outline): your network stands out at a glance.
 5. Diapositive5 – Contour lines from your map's heightmap.

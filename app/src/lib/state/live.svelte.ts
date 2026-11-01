@@ -146,9 +146,9 @@ class LiveState {
     void this.writeRequest();
   }
 
-  /** A scan still waiting must not be replaced by a camera command. */
+  /** A lighting request still waiting must not be replaced by a camera command. */
   private scanPending(): boolean {
-    return this.command?.state === "pending" && this.lastCmd?.action === "scan";
+    return this.command?.state === "pending" && this.lastCmd?.action === "lighting";
   }
 
   /** Move the in-game camera to world (x, y). Acknowledged through live_status. */
@@ -172,10 +172,10 @@ class LiveState {
   }
 
   /**
-   * Start the scheduled scan in the game. Resolves with the mod's answer, or error "timeout" when the
-   * game does not answer (not running, no game loaded, mod not active).
+   * Capture lighting for the scan (on) or the player's lighting back (off). Resolves with the mod's
+   * answer, or error "timeout" when the game does not answer (not running, no game loaded, mod not active).
    */
-  async scan(): Promise<{ ok: boolean; error?: string }> {
+  async lighting(on: boolean, timeSec?: number, day?: number): Promise<{ ok: boolean; error?: string }> {
     if (!this.status) return { ok: false, error: "timeout" };
     this.cmdSeq = Math.max(this.cmdSeq, this.status.lastCmdSeq) + 1;
     const seq = this.cmdSeq;
@@ -183,7 +183,7 @@ class LiveState {
     this.cmdSentMs = Date.now();
     this.cmdTimeoutMs = SCAN_TIMEOUT_MS;
     const answer = new Promise<{ ok: boolean; error?: string }>((resolve) => this.waiters.set(seq, resolve));
-    await this.writeRequest({ seq, action: "scan" });
+    await this.writeRequest(on ? { seq, action: "lighting", on, timeSec, day } : { seq, action: "lighting", on });
     return answer;
   }
   private waiters = new Map<number, (r: { ok: boolean; error?: string }) => void>();

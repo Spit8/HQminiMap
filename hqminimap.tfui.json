@@ -138,7 +138,7 @@
                           "props": {
                             "value": {
                               "kind": "lua",
-                              "code": "(function()\n\t-- Evaluated during the Window render: installs the capture tick (react.onStep) here.\n\tif type(handlers.bindWindow) == \"function\" then\n\t\treturn handlers.bindWindow(react, progress, status)\n\tend\n\treturn progress:old()\nend)()"
+                              "code": "(function()\n\t-- Evaluated during the Window render: installs the window pump (react.onStep) here.\n\tif type(handlers.bindWindow) == \"function\" then\n\t\treturn handlers.bindWindow(react, progress, status)\n\tend\n\treturn progress:old()\nend)()"
                             }
                           },
                           "meta": {},
