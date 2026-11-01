@@ -20,7 +20,7 @@ local function requireHq(path)
 end
 
 local function i18nMod()
-	return requireHq "hqminimap::/hqminimap/i18n.lua"
+	return requireHq "hqminimap::/gui/hqminimap_i18n.lua"
 end
 
 --- Translated UI string (used by the TFUI texts: handlers.t("export_button")).
@@ -30,7 +30,7 @@ function handlers.t(key, ...)
 end
 
 local function settingsMod()
-	return requireHq "hqminimap::/hqminimap/settings.lua"
+	return requireHq "hqminimap::/gui/hqminimap_settings.lua"
 end
 
 --- Push settings progress / status into the window state (coarse progress steps).
@@ -72,7 +72,7 @@ local windowPumpFrame = 0
 local lastReact = nil
 
 local function liveTick()
-	local live = requireHq "hqminimap::/hqminimap/live_export.lua"
+	local live = requireHq "hqminimap::/gui/hqminimap_live_export.lua"
 	if live ~= nil then
 		local ok, err = pcall(live.tick, lastReact)
 		if not ok then
@@ -84,7 +84,7 @@ end
 --- One frame of work: live data / commands, then the scan lighting's safety restore.
 local function pump()
 	liveTick()
-	local lighting = requireHq "hqminimap::/hqminimap/lighting.lua"
+	local lighting = requireHq "hqminimap::/gui/hqminimap_lighting.lua"
 	if lighting ~= nil then
 		pcall(lighting.tick)
 	end
@@ -111,7 +111,7 @@ function handlers.buttonIcon(react)
 		if ok and not buttonPumpLogged then
 			buttonPumpLogged = true
 			print("[hqminimap] button pump installed")
-			local io_util = requireHq "hqminimap::/hqminimap/io_util.lua"
+			local io_util = requireHq "hqminimap::/gui/hqminimap_io_util.lua"
 			if io_util ~= nil then
 				io_util.log("userdata " .. tostring(io_util.userdataFolder()) .. ", shared files in "
 					.. io_util.SHARED_DIR .. "/" .. io_util.FILE_PREFIX .. "*.lua")
@@ -169,7 +169,7 @@ end
 
 --- "Exporter la carte": map.lua + heightmap.lua for the HQminiMap app.
 function handlers.onExport()
-	local export_map = requireHq "hqminimap::/hqminimap/export_map.lua"
+	local export_map = requireHq "hqminimap::/gui/hqminimap_export_map.lua"
 	if export_map == nil then
 		setStatus(handlers.t("status_module_missing", "export_map"))
 		return

@@ -1,32 +1,30 @@
 -- Live game data for the HQminiMap app (Visualiser layers) + app commands (teleport, focus, scan lighting).
 -- The app writes <UD>/towns_industries/hqminimap_live_request.lua { enabled, intervals = {towns=…, …}, cmd = {seq, …} };
--- this module re-reads it every REQUEST_SEC (REQUEST_FRAMES without a clock) and, at the requested cadence, writes
+-- this module re-reads it every REQUEST_FRAMES frames and, at the requested cadence, writes
 -- live_towns / live_industries / live_stations / live_lines / live_vehicles / live_stats /
--- live_routes, plus live_status (job timings, first warning, last command). Driven every frame by
+-- live_routes, plus live_status (frame count, job results, first warning, last command). Driven every frame by
 -- the GUI pumps (handlers). Fields verified in game by the live probe (2026-10-25).
 
-local io_util = ug_require "hqminimap::/hqminimap/io_util.lua"
+local io_util = ug_require "hqminimap::/gui/hqminimap_io_util.lua"
 
 local M = {}
 
--- Cadence: request re-read on the wall clock (REQUEST_SEC, below; every REQUEST_FRAMES frames when
--- os.time is unavailable); jobs and status on wall-clock seconds (os.clock is CPU time, unreliable as
--- a clock in a multi-threaded game; only used for durations).
+-- No clock (HQ-063: no os nor package, as RealMap): time is counted in frames. now() adds 1/fps
+-- per frame, fps being the game's frame rate measured by the app from the status' frame count
+-- (request.fps; 30 until known). Request re-read every REQUEST_FRAMES frames.
 local REQUEST_FRAMES = 30
+local DEFAULT_FPS = 30
 local STATUS_SEC = 2
--- An app command is run only within this many seconds of being sent.
-local CMD_MAX_AGE_SEC = 60
 -- Status cadence while the live data are off.
 local STATUS_IDLE_SEC = 10
--- One job at a time. Long jobs (stations, stats, routes) run in steps, BUDGET_SEC per frame at most.
-local BUDGET_SEC = 0.003
+-- One job at a time. Long jobs (stations, stats, routes) run in steps, MAX_STEPS per frame at most.
 local MAX_STEPS = 200
 -- A station whose position could not be read is retried after this delay.
 local RETRY_SEC = 30
 local KINDS = { "vehicles", "lines", "stations", "stats", "routes", "stocks", "towns", "industries", "townAreas", "history" }
 -- Version of the files written here; the app warns when the game still runs an older mod
 -- (ug_require keeps the old code until the save is reloaded).
-local FORMAT = 9
+local FORMAT = 10
 -- Straight bridges over unreadable path edges only up to this length (m): longer ones are left open.
 local MAX_BRIDGE = 80
 -- Town outlines: building positions binned on a CELL m grid.
@@ -37,7 +35,11 @@ local NAME_TTL = 30
 
 local request = nil
 local frame = 0
-local lastStatus = -1
+-- Seconds of game running counted from the frames (see now()).
+local elapsed = 0
+-- The first request read sets the baseline: its command, left from before, is never run (HQ-063).
+local baselineDone = false
+local lastStatus = -math.huge
 local lastRun = {}
 local jobStats = {}
 local warnings = {}
@@ -122,15 +124,18 @@ local historyDiag = nil
 --- vehicle → { name, t }: names change rarely, read again after NAME_TTL s.
 local vehicleNames = {}
 
-local function clock()
-	local ok, c = pcall(function()
-		return os.clock()
-	end)
-	return ok and type(c) == "number" and c or 0
+--- Frame rate the app measured (request.fps), DEFAULT_FPS until known.
+local function fps()
+	local v = request and tonumber(request.fps)
+	if v ~= nil and v >= 5 and v <= 240 then
+		return v
+	end
+	return DEFAULT_FPS
 end
 
+--- Seconds since the mod started, counted from the frames.
 local function now()
-	return io_util.nowUnix() or 0
+	return elapsed
 end
 
 local function warn(kind, msg)
@@ -1595,7 +1600,7 @@ local function runCommand(cmd, react)
 	-- Scan lighting (HQ-053): on when GridLab writes the Camera Tool paths, off once the app has every frame.
 	if cmd.action == "lighting" then
 		local ok, res, err = pcall(function()
-			local lighting = ug_require "hqminimap::/hqminimap/lighting.lua"
+			local lighting = ug_require "hqminimap::/gui/hqminimap_lighting.lua"
 			if cmd.on then
 				return lighting.on(cmd.timeSec, cmd.day)
 			end
@@ -1609,7 +1614,7 @@ local function runCommand(cmd, react)
 	return { seq = cmd.seq, ok = false, error = "unknown action " .. tostring(cmd.action) }
 end
 
-local function writeStatus(t)
+local function writeStatus()
 	local cam, screen = nil, nil
 	pcall(function()
 		local c = api.gui.camera.getCameraData()
@@ -1626,111 +1631,111 @@ local function writeStatus(t)
 	-- Terrain fingerprint of the game being played (the app checks its map export against it).
 	local terrain = nil
 	pcall(function()
-		terrain = (ug_require "hqminimap::/hqminimap/collect_terrain.lua").fingerprint()
+		terrain = (ug_require "hqminimap::/gui/hqminimap_collect_terrain.lua").fingerprint()
 	end)
 	io_util.saveTable("live_status", {
-		version = FORMAT, t = t, enabled = request and request.enabled and true or false, terrain = terrain,
+		version = FORMAT, frame = frame, enabled = request and request.enabled and true or false, terrain = terrain,
 		lastCmdSeq = lastCmdSeq, cmd = cmdResult, jobs = jobStats, camera = cam, screen = screen, routes = routesDiag, lineModes = modeSources,
 		history = historyDiag, format = FORMAT,
 	})
 end
 
-local function save(kind, data, t, ms)
+local function save(kind, data)
 	if type(data) == "table" then
 		data.version = data.version or 1
-		data.t = t
 		io_util.saveTable("live_" .. kind, data)
 	end
-	jobStats[kind] = { ms = ms, t = t, ok = true, warn = warnings[kind] }
+	jobStats[kind] = { ok = true, warn = warnings[kind] }
 end
 
-local function fail(kind, err, t, ms)
-	jobStats[kind] = { ms = ms, t = t, ok = false, error = tostring(err), warn = warnings[kind] }
+local function fail(kind, err)
+	jobStats[kind] = { ok = false, error = tostring(err), warn = warnings[kind] }
 end
 
---- Advance the running stepped job within the frame budget; true when it finished.
-local function advance(t)
+--- Advance the running stepped job, MAX_STEPS steps per frame at most; true when it finished.
+local function advance()
 	local a = active
-	local t0 = clock()
 	local steps = 0
 	while true do
 		local ok, done = pcall(a.job.step, a.state)
 		steps = steps + 1
 		if not ok then
 			active = nil
-			fail(a.kind, done, t, a.ms + math.floor((clock() - t0) * 1000 + 0.5))
+			fail(a.kind, done)
 			return true
 		end
 		if done then
 			break
 		end
-		if steps >= MAX_STEPS or clock() - t0 >= BUDGET_SEC then
-			a.ms = a.ms + (clock() - t0) * 1000
+		if steps >= MAX_STEPS then
 			return false
 		end
 	end
 	local ok, data = pcall(a.job.finish, a.state)
-	local ms = math.floor(a.ms + (clock() - t0) * 1000 + 0.5)
 	active = nil
 	if ok then
-		save(a.kind, data, t, ms)
+		save(a.kind, data)
 	else
-		fail(a.kind, data, t, ms)
+		fail(a.kind, data)
 	end
 	return true
 end
 
---- One frame of work: read the request, run a pending command, run (or continue) at most one job.
--- Request re-read on the wall clock (frame count depends on the game's fps; os.time has whole
--- seconds, so this is about once a second). Without a clock: every REQUEST_FRAMES frames.
-local REQUEST_SEC = 0.5
-local lastRequestAt = nil
-
-function M.tick(react)
-	local t = now()
-	frame = frame + 1
-	local wall = io_util.nowUnix()
-	local due
-	if wall ~= nil then
-		due = lastRequestAt == nil or wall - lastRequestAt >= REQUEST_SEC
-	else
-		due = frame == 1 or frame % REQUEST_FRAMES == 0
+--- The app's command, if new. The first request read is the baseline: a command already there was
+--- left from before (a save or the mod reloaded) and is never run; the app sends it again if it
+--- still wants it (HQ-063, as RealMap).
+local function takeCommand(react)
+	local cmd = request and request.cmd
+	if type(cmd) ~= "table" or type(cmd.seq) ~= "number" then
+		baselineDone = true
+		return false
 	end
-	if due then
-		lastRequestAt = wall
+	if not baselineDone then
+		baselineDone = true
+		if cmd.seq > lastCmdSeq then
+			lastCmdSeq = cmd.seq
+			cmdResult = { seq = cmd.seq, ok = false, error = "baseline" }
+			return true
+		end
+		return false
+	end
+	if cmd.seq <= lastCmdSeq then
+		return false
+	end
+	lastCmdSeq = cmd.seq
+	cmdResult = runCommand(cmd, react)
+	return true
+end
+
+--- One frame of work: read the request, run a pending command, run (or continue) at most one job.
+function M.tick(react)
+	frame = frame + 1
+	elapsed = elapsed + 1 / fps()
+	local t = now()
+	if frame == 1 or frame % REQUEST_FRAMES == 0 then
 		local loaded = io_util.loadTable("live_request")
 		-- A failed read must not drop the request we already have (that would cancel the running job).
 		if loaded ~= nil then
 			request = loaded
+			pcall(function()
+				(ug_require "hqminimap::/gui/hqminimap_lighting.lua").setFps(fps())
+			end)
 		end
-		local cmd = request and request.cmd
-		if type(cmd) == "table" and type(cmd.seq) == "number" and cmd.seq > lastCmdSeq then
-			lastCmdSeq = cmd.seq
-			-- Sent more than CMD_MAX_AGE_SEC ago (left in the file, read again after a save or mod
-			-- reload): dropped, never replayed (a scan would start on its own).
-			local wall = io_util.nowUnix()
-			-- The scan lighting must be stamped. Without a clock, a stamped command cannot be aged: treat it as stale.
-			local stale = (cmd.action == "lighting" and type(cmd.at) ~= "number")
-				or (type(cmd.at) == "number" and (wall == nil or math.abs(wall - cmd.at) > CMD_MAX_AGE_SEC))
-			if stale then
-				cmdResult = { seq = cmd.seq, ok = false, error = "stale" }
-			else
-				cmdResult = runCommand(cmd, react)
-			end
-			writeStatus(t)
+		if takeCommand(react) then
+			writeStatus()
 			lastStatus = t
 		end
 	end
 	-- Scan lighting on: the player is recording the scan in the Camera Tool, live jobs wait.
 	local scanning = false
 	pcall(function()
-		local lighting = ug_require "hqminimap::/hqminimap/lighting.lua"
+		local lighting = ug_require "hqminimap::/gui/hqminimap_lighting.lua"
 		scanning = lighting ~= nil and lighting.isOn()
 	end)
 	if scanning then
 		if t - lastStatus >= STATUS_SEC then
 			lastStatus = t
-			writeStatus(t)
+			writeStatus()
 		end
 		return
 	end
@@ -1739,12 +1744,12 @@ function M.tick(react)
 		-- Live data off: the status still tells the app the game runs, and its screen size.
 		if t - lastStatus >= STATUS_IDLE_SEC then
 			lastStatus = t
-			writeStatus(t)
+			writeStatus()
 		end
 		return
 	end
 	if active then
-		advance(t)
+		advance()
 	else
 		local intervals = request.intervals or {}
 		for _, kind in ipairs(KINDS) do
@@ -1754,22 +1759,19 @@ function M.tick(react)
 				warnings[kind] = nil
 				local job = jobs[kind]
 				if type(job) == "table" then
-					local t0 = clock()
 					local ok, state = pcall(job.begin)
 					if ok then
-						active = { kind = kind, job = job, state = state, ms = (clock() - t0) * 1000 }
-						advance(t)
+						active = { kind = kind, job = job, state = state }
+						advance()
 					else
-						fail(kind, state, t, math.floor((clock() - t0) * 1000 + 0.5))
+						fail(kind, state)
 					end
 				else
-					local t0 = clock()
 					local ok, data = pcall(job)
-					local ms = math.floor((clock() - t0) * 1000 + 0.5)
 					if ok and type(data) == "table" then
-						save(kind, data, t, ms)
+						save(kind, data)
 					else
-						fail(kind, data, t, ms)
+						fail(kind, data)
 					end
 				end
 				break
@@ -1778,7 +1780,7 @@ function M.tick(react)
 	end
 	if t - lastStatus >= STATUS_SEC then
 		lastStatus = t
-		writeStatus(t)
+		writeStatus()
 	end
 end
 

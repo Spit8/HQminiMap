@@ -6,15 +6,22 @@ use tauri_plugin_fs::FsExt;
 const TF3_APP_ID: &str = "3493540";
 /// mod.io game id of Transport Fever 3 (Mod Hub downloads: <mod.io>/10640/mods).
 const MODIO_GAME_ID: &str = "10640";
-/// Folder of the mod (`content/hqminimap` inside the installed mod root).
+/// Id of the mod (its folder in staging_area and mods).
 const MOD_ID: &str = "hqminimap";
+/// File that marks an installed mod root (its code lives in `content/gui/` since 1.0.2, HQ-063).
+const MOD_MARKER: &str = "content/gui/hqminimap_gui.script.lua";
+
+/// A mod root of HQminiMap: the 1.0.2+ layout, or the older `content/hqminimap/` folder.
+fn is_mod_root(d: &Path) -> bool {
+    d.join(MOD_MARKER).is_file() || d.join("content").join(MOD_ID).is_dir()
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DetectedPaths {
     /// TF3 userdata folder (Steam: `<Steam>/userdata/<SteamID>/3493540/local`), if found.
     userdata: Option<String>,
-    /// Installed mod root (contains `content/hqminimap`): staging_area, mods or Mod Hub, if found.
+    /// Installed mod root (contains `content/gui/hqminimap_gui.script.lua`): staging_area, mods or Mod Hub, if found.
     mod_dir: Option<String>,
     /// Every candidate that was checked, in order (for the settings screen).
     candidates: Vec<String>,
@@ -145,13 +152,12 @@ fn modio_mod_dirs() -> Vec<PathBuf> {
     roots.into_iter().map(|r| r.join(MODIO_GAME_ID).join("mods")).collect()
 }
 
-/// A mod root containing the mod, directly or one level down (`<dir>/<x>/content/hqminimap`).
+/// A mod root containing the mod, directly or one level down (`<dir>/<x>/content/gui/…`).
 fn mod_in(dir: &Path) -> Option<PathBuf> {
-    let has_mod = |d: &Path| d.join("content").join(MOD_ID).is_dir();
-    if has_mod(dir) {
+    if is_mod_root(dir) {
         return Some(dir.to_path_buf());
     }
-    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| has_mod(p))
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| is_mod_root(p))
 }
 
 /// The installed mod, in the game's own priority: staging area, then manual install
@@ -159,12 +165,12 @@ fn mod_in(dir: &Path) -> Option<PathBuf> {
 fn find_mod_dir(userdata: Option<&Path>) -> Option<PathBuf> {
     if let Some(ud) = userdata {
         let staging = ud.join("staging_area").join(MOD_ID);
-        if staging.join("content").join(MOD_ID).is_dir() {
+        if is_mod_root(&staging) {
             return Some(staging);
         }
         if let Some(found) = std::fs::read_dir(ud.join("mods"))
             .ok()
-            .and_then(|it| it.flatten().map(|e| e.path()).find(|p| p.join("content").join(MOD_ID).is_dir()))
+            .and_then(|it| it.flatten().map(|e| e.path()).find(|p| is_mod_root(p)))
         {
             return Some(found);
         }
@@ -239,4 +245,28 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![detect_paths, install_info, allow_dirs])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mod_root_new_and_old_layouts() {
+        let base = std::env::temp_dir().join(format!("hqminimap-modroot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let new = base.join("new");
+        std::fs::create_dir_all(new.join("content/gui")).unwrap();
+        std::fs::write(new.join(MOD_MARKER), "").unwrap();
+        let old = base.join("old");
+        std::fs::create_dir_all(old.join("content").join(MOD_ID)).unwrap();
+        let other = base.join("other");
+        std::fs::create_dir_all(other.join("content/gui")).unwrap();
+        assert!(is_mod_root(&new));
+        assert!(is_mod_root(&old));
+        assert!(!is_mod_root(&other));
+        // One level down, as in the Mod Hub folders.
+        assert_eq!(mod_in(&base).map(|p| is_mod_root(&p)), Some(true));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

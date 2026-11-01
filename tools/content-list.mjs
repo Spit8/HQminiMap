@@ -6,7 +6,11 @@
  * into the mod: every file is the mod's own.
  *
  *   node tools/content-list.mjs            # (re)write mod/_content.json
- *   node tools/content-list.mjs --check    # exit 1 if mod/_content.json is out of date
+ *   node tools/content-list.mjs --check    # exit 1 if mod/_content.json is out of date or the mod
+ *                                          # calls os / package / io (HQ-063)
+ *
+ * The mod uses no os, package nor io (as RealMap, which mod.io approved at once): the game's API
+ * only, time counted in frames (HQ-063).
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -33,6 +37,20 @@ export function contentJson(modDir) {
   return JSON.stringify({ archives: null, files }, null, 4) + "\n";
 }
 
+/** Lines of the mod's Lua that call os, package or io (comments ignored): "file:line: code". */
+export function systemCalls(modDir) {
+  const content = join(modDir, "content");
+  return walk(content)
+    .filter((full) => full.endsWith(".lua"))
+    .flatMap((full) =>
+      readFileSync(full, "utf8").split(/\r?\n/).flatMap((line, i) => {
+        const code = line.replace(/--.*$/, "");
+        return /(^|[^\w.:])(os|package|io)\s*\.|(^|[^\w.:])(os|package|io)\s*\[/.test(code)
+          ? [`${relative(modDir, full).split(sep).join("/")}:${i + 1}: ${line.trim()}`]
+          : [];
+      }));
+}
+
 /** Current _content.json text, line endings normalised (a Windows checkout has CRLF). */
 const readIndex = (path) => (existsSync(path) ? readFileSync(path, "utf8").replace(/\r\n/g, "\n") : null);
 
@@ -53,7 +71,12 @@ if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
       console.error("mod/_content.json is out of date: run node tools/content-list.mjs");
       process.exit(1);
     }
-    console.log("mod/_content.json OK");
+    const calls = systemCalls(modDir);
+    if (calls.length) {
+      console.error("the mod must not call os / package / io (HQ-063):\n" + calls.join("\n"));
+      process.exit(1);
+    }
+    console.log("mod/_content.json OK, no os / package / io");
   } else {
     console.log(writeContentJson(modDir) ? "mod/_content.json written" : "mod/_content.json unchanged");
   }

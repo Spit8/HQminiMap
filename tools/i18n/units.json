@@ -2268,41 +2268,6 @@
     "kind": "label"
   },
   {
-    "id": "app:live.col.cost",
-    "text": "Cost",
-    "ref": "Coût",
-    "context": "Options › Live data: which game data the mod exports and how often (seconds).",
-    "kind": "label"
-  },
-  {
-    "id": "app:live.col.costTitle",
-    "text": "Computing time in the game for each update (long jobs are spread over several frames, ≤ 3 ms per frame)",
-    "ref": "Temps de calcul dans le jeu à chaque mise à jour (les jobs longs sont étalés sur plusieurs images, ≤ 3 ms par image)",
-    "context": "Options › Live data: which game data the mod exports and how often (seconds).",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:live.col.load",
-    "text": "Load",
-    "ref": "Charge",
-    "context": "Options › Live data: which game data the mod exports and how often (seconds).",
-    "kind": "label"
-  },
-  {
-    "id": "app:live.col.loadTitle",
-    "text": "Share of the game's time spent on this data: cost ÷ interval",
-    "ref": "Part du temps du jeu consacrée à cette donnée : coût ÷ intervalle",
-    "context": "Options › Live data: which game data the mod exports and how often (seconds).",
-    "kind": "tooltip"
-  },
-  {
-    "id": "app:live.lessThan",
-    "text": "< 0.1 %",
-    "ref": "< 0,1 %",
-    "context": "Options › Live data: which game data the mod exports and how often (seconds).",
-    "kind": "label"
-  },
-  {
     "id": "app:live.minTitle",
     "text": "Minimum {n} s (0 = off)",
     "ref": "Minimum {n} s (0 = désactivé)",

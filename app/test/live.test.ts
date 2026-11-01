@@ -56,10 +56,16 @@ describe("live files", () => {
   });
   it("status", () => {
     const s = parseStatus(`function data() return { camera = { x = 1, y = 2 }, cmd = { ok = true, seq = 4 },
-      enabled = true, jobs = { towns = { ms = 3, ok = true, t = 10 } }, lastCmdSeq = 4, t = 12 } end`)!;
+      enabled = true, frame = 1234, jobs = { towns = { ok = true } }, lastCmdSeq = 4 } end`)!;
     expect(s.lastCmdSeq).toBe(4);
+    expect(s.frame).toBe(1234);
     expect(s.cmd).toEqual({ seq: 4, ok: true, error: null });
-    expect(s.jobs.towns).toEqual({ ms: 3, t: 10, ok: true, error: undefined });
+    expect(s.jobs.towns).toEqual({ ok: true, error: undefined, warn: undefined });
+  });
+
+  it("tells a command found when the mod started (baseline, not run)", () => {
+    const s = parseStatus(`function data() return { cmd = { ok = false, seq = 7, error = "baseline" }, lastCmdSeq = 7 } end`)!;
+    expect(s.cmd).toEqual({ seq: 7, ok: false, error: "baseline" });
   });
 
   it("shows a mode it does not know as other", () => {
@@ -75,6 +81,12 @@ describe("live files", () => {
 });
 
 describe("request", () => {
+  it("carries the game's frame rate for the mod's frame-counted cadences (no clock in the mod)", () => {
+    const text = renderRequest({ enabled: true, intervals: DEFAULT_INTERVALS, cmd: null, fps: 58 });
+    expect(parseUserdata(text)).toMatchObject({ fps: 58 });
+    expect(parseUserdata(renderRequest({ enabled: true, intervals: DEFAULT_INTERVALS, cmd: null }))).not.toHaveProperty("fps");
+  });
+
   it("round-trips through the userdata reader", () => {
     const text = renderRequest({ enabled: true, intervals: DEFAULT_INTERVALS, cmd: { seq: 2, action: "teleport", x: 300, y: -400, dist: 900 } });
     expect(text.startsWith("function data()\nreturn {")).toBe(true);

@@ -2,7 +2,8 @@
 """Offline simulation of the HQminiMap mod (lupa): map export + scan lighting against a stubbed TF3 API.
 
 The scan itself is recorded by the game's Camera Tool (HQ-053); the mod only freezes the capture
-lighting on the app's command. Checks: stale lighting commands dropped; "lighting on" sets no clouds,
+lighting on the app's command. Runs without os, package nor io (HQ-063). Checks: a lighting command
+found when the mod starts is never run (baseline); "lighting on" sets no clouds,
 the plan's time and day, the calendar stopped, and pauses the live jobs; "lighting off" restores the
 player's lighting; a scan left on is restored by itself after 15 min; then the export.
 
@@ -29,7 +30,8 @@ def main() -> None:
     rt.execute(r'''
 SIM = { saves = {}, logs = {}, cmds = {}, env = { atmosphere = { cloudCoverage = 0.4, timeOfDaySec = 50000, dayOfYear = 80 } } }
 local function noop() end
-local function file(p) local f = assert(io.open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
+local io_open = io.open
+local function file(p) local f = assert(io_open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
 local function deep(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = deep(v) end return o end
 api = {
   type = { Vec2f = { new = function(x, y) return { x = x, y = y } end },
@@ -77,8 +79,9 @@ app = {
   end,
   getUserDataFolder = function() return "C:/UD" end,
 }
--- Wall clock: advanced by the frame loop (SIM.wall, seconds).
-os = { time = function() return 1800000000 + math.floor(SIM.wall or 0) end }
+-- The game's sandbox as the mod must assume it: no os, no package, no io. SIM.wall (s) is the
+-- simulation's own clock, advanced by the frame loop.
+os, package, io = nil, nil, nil
 print = function(s) SIM.logs[#SIM.logs + 1] = tostring(s) end
 local cache = {}
 ug_require = function(p)
@@ -101,29 +104,28 @@ end
     progress, status = state(0), state("Prêt")
     h.bindWindow(react, progress, status)
     sim = rt.eval("SIM")
-    i18n = rt.eval('ug_require("hqminimap::/hqminimap/i18n.lua")')
+    i18n = rt.eval('ug_require("hqminimap::/gui/hqminimap_i18n.lua")')
     assert i18n.language() == lang, f"mod language {i18n.language()} instead of {lang}"
     # The app's commands run in the mod button's pump, window open or not.
     h.buttonIcon(rt.eval("{ onStep = function(f) SIM.btnStep = f end }"))
-    lighting = rt.eval('ug_require("hqminimap::/hqminimap/lighting.lua")')
+    lighting = rt.eval('ug_require("hqminimap::/gui/hqminimap_lighting.lua")')
 
     def run(sec: float) -> None:
-        end = (sim.wall or 0) + sec  # the mod re-reads the request on the wall clock, not every frame
+        end = (sim.wall or 0) + sec  # the mod re-reads the request every 30 frames
         while (sim.wall or 0) < end:
             sim.btnStep()
             sim.wall = (sim.wall or 0) + 1 / fps
 
     def send(cmd: str) -> None:
-        rt.execute(f"REQUEST = {{ cmd = {cmd} }}")
+        rt.execute(f"REQUEST = {{ cmd = {cmd}, fps = {fps} }}")
         run(1.2)
 
-    # A lighting command left in the request by an older app (no time stamp), or sent long ago: never run.
-    for stale in ('{ seq = 1, action = "lighting", on = true }', '{ seq = 2, action = "lighting", on = true, at = 1799990000 }'):
-        send(stale)
-        assert not lighting.isOn() and sim.saves["live_status"].cmd.error == "stale", "stale lighting ran"
-    print("  stale lighting commands dropped")
+    # A lighting command already in the request when the mod starts (left from before): never run.
+    send('{ seq = 1, action = "lighting", on = true }')
+    assert not lighting.isOn() and sim.saves["live_status"].cmd.error == "baseline", "a leftover lighting command ran"
+    print("  leftover lighting command not run (baseline)")
 
-    send('{ seq = 3, action = "lighting", on = true, timeSec = 36000, day = 171, at = 1800000000 }')
+    send('{ seq = 3, action = "lighting", on = true, timeSec = 36000, day = 171 }')
     ls = sim.saves["live_status"]
     atm = sim.env.atmosphere
     print(f"  lighting on: ok={ls.cmd.ok} clouds={atm.cloudCoverage} tod={atm.timeOfDaySec} day={atm.dayOfYear}")
@@ -141,16 +143,17 @@ end
     assert sim.env.atmosphere.cloudCoverage == 0, "clouds came back during the scan"
     print("  clouds set to 0 again while the scan lighting is on")
 
-    send(f'{{ seq = 4, action = "lighting", on = false, at = {1800000000 + int(sim.wall)} }}')
+    send('{ seq = 4, action = "lighting", on = false }')
     atm = sim.env.atmosphere
     print(f"  lighting off: ok={sim.saves['live_status'].cmd.ok} clouds={atm.cloudCoverage} tod={atm.timeOfDaySec} day={atm.dayOfYear}")
     assert not lighting.isOn() and atm.cloudCoverage == 0.4 and atm.timeOfDaySec == 50000 and atm.dayOfYear == 80
 
     # A scan left on (app closed) is restored by itself after 15 min.
-    send(f'{{ seq = 5, action = "lighting", on = true, timeSec = 36000, day = 171, at = {1800000000 + int(sim.wall)} }}')
+    send('{ seq = 5, action = "lighting", on = true, timeSec = 36000, day = 171 }')
     assert lighting.isOn()
-    sim.wall = (sim.wall or 0) + 15 * 60 + 2
-    run(0.5)
+    # Counted in frames at the rate the app measured: 15 min at 5 fps = 4500 frames.
+    rt.execute("REQUEST.fps = 5")
+    run(4600 / fps)
     print(f"  forgotten scan lighting restored: on={lighting.isOn()} clouds={sim.env.atmosphere.cloudCoverage}")
     assert not lighting.isOn() and sim.env.atmosphere.cloudCoverage == 0.4
 
@@ -158,7 +161,7 @@ end
     m = sim.saves["map"]
     hm = sim.saves["heightmap"]
     print(f"export: status='{status.old(status)}' map.bounds={m.bounds.width}x{m.bounds.height} cells={len(m.terrain.cells)} "
-          f"heightmap n={hm.n} row1[1]={hm.rows[1][1]} exportedAt={m.exportedAt}")
+          f"heightmap n={hm.n} row1[1]={hm.rows[1][1]}")
     # Terrain fingerprint, at export and in the live status: the app checks the export against the game.
     fp = [m.fingerprint[i] for i in range(1, len(m.fingerprint) + 1)]
     live_fp = sim.saves["live_status"].terrain

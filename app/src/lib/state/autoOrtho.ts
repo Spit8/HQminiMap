@@ -11,7 +11,7 @@ export interface AutoOrthoRun {
   expected: number;
   error: string | null;
   hasOrtho: boolean;
-  /** Capture start (s, os.time). */
+  /** Capture start (unix s, the app's stamp of the run). */
   startedAt: number;
 }
 

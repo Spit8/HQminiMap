@@ -16,6 +16,9 @@ import { legacyExportFile, sharedFile, type GamePaths } from "$lib/platform/path
 import { perf } from "./perf.svelte";
 const LS_SETTINGS = "hq.live";
 const POLL_MS = 700;
+/** Frame rate measure: status files at least this far apart (s), clamped, re-sent beyond this change. */
+const FPS_MIN_SPAN_S = 1.5;
+const FPS_MIN = 5, FPS_MAX = 240, FPS_RESEND = 0.2;
 /** A command not acknowledged within this delay is reported as failed (mod not running?). */
 const CMD_TIMEOUT_MS = 6000;
 /** The scan: the game may be slow to read the request (heavy map, low frame rate). */
@@ -108,8 +111,10 @@ class LiveState {
   statusAt = $state(0);
   /** Wall clock, refreshed about every 5 s, so a 30 s status expiry updates without a new file. */
   now = $state(Date.now());
-  /** Game time (unix s) of each data file. */
+  /** When each data file last changed (its modification time, ms): the mod has no clock (HQ-063). */
   updatedAt = $state<Partial<Record<LiveKind, number>>>({});
+  /** The game's frame rate measured from the status' frame count (sent to the mod, which counts time in frames). */
+  fps = $state<number | null>(null);
   command = $state<CommandState>(null);
 
   /** The game runs an older mod than this app (the save must be reloaded to load the new one). */
@@ -123,6 +128,11 @@ class LiveState {
   private busy = false;
   private cmdSeq = 0;
   private cmdSentMs = 0;
+  /** Last status sample (frame, mtime ms) for the frame rate, and the rate last sent to the mod. */
+  private fpsSample: { frame: number; at: number } | null = null;
+  private fpsSent = 0;
+  /** Scan lighting asked on: the Camera Tool renders offline, the frame rate means nothing then. */
+  private scanLight = false;
   private writeChain: Promise<void> = Promise.resolve();
   private clockTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -177,6 +187,7 @@ class LiveState {
    */
   async lighting(on: boolean, timeSec?: number, day?: number): Promise<{ ok: boolean; error?: string }> {
     if (!this.status) return { ok: false, error: "timeout" };
+    this.scanLight = on;
     this.cmdSeq = Math.max(this.cmdSeq, this.status.lastCmdSeq) + 1;
     const seq = this.cmdSeq;
     this.command = { seq, state: "pending" };
@@ -198,11 +209,13 @@ class LiveState {
   private async writeRequestNow(cmd: LiveRequest["cmd"] = null): Promise<void> {
     const p = this.paths;
     if (!p) return;
-    // The pending command stays in the file until the mod answers (a settings re-write must not
-    // lose it), then it is removed: a mod that restarts (save or mod reloaded) never replays it.
-    // It also carries its sending time: the mod ignores a command older than a minute.
-    if (cmd) this.lastCmd = { ...cmd, at: Math.floor(Date.now() / 1000) };
-    const req: LiveRequest = { enabled: this.settings.enabled, intervals: this.settings.intervals, cmd: this.lastCmd };
+    // The pending command stays in the file until the mod answers or times out (a settings re-write
+    // must not lose it), then it is removed. A mod that restarts (save or mod reloaded) never runs
+    // the command it finds at its first read ("baseline"); the app sends it again if still wanted.
+    if (cmd) this.lastCmd = cmd;
+    const req: LiveRequest = {
+      enabled: this.settings.enabled, intervals: this.settings.intervals, cmd: this.lastCmd, fps: this.fpsSent || undefined,
+    };
     try {
       await ensureDir(p.sharedDir);
       await writeText(sharedFile(p, "live_request"), renderRequest(req));
@@ -241,8 +254,9 @@ class LiveState {
               continue;
             }
             const areas = new Map([...parsed.towns].map(([id, a]) => [id, { rings: townOutline(a.cells, parsed.cell), pop: a.pop }]));
+            const at = this.mtimes.get(path)!;
             apply.push(() => {
-              this.updatedAt = { ...this.updatedAt, [kind]: parsed.t };
+              this.updatedAt = { ...this.updatedAt, [kind]: at };
               this.townAreas = areas;
             });
             continue;
@@ -265,7 +279,8 @@ class LiveState {
             } else if (kind === "stocks") apply.push(() => (this.stocks = parsed as LiveStocks));
             else if (kind === "history") apply.push(() => (this.history = parsed as LiveHistory));
             else apply.push(() => (this.stats = parsed as LiveStats));
-            apply.push(() => (this.updatedAt = { ...this.updatedAt, [kind]: parsed.t }));
+            const at = this.mtimes.get(path)!;
+            apply.push(() => (this.updatedAt = { ...this.updatedAt, [kind]: at }));
             continue;
           }
           const parsed = text ? parseLive(kind, text) : null;
@@ -273,8 +288,9 @@ class LiveState {
             this.mtimes.delete(path); // being written: retry next poll
             continue;
           }
+          const at = this.mtimes.get(path)!;
           apply.push(() => {
-            this.updatedAt = { ...this.updatedAt, [kind]: parsed.t };
+            this.updatedAt = { ...this.updatedAt, [kind]: at };
             if (kind === "vehicles") {
               const nowMs = Date.now(), set = this.settings.intervals.vehicles * 1000;
               if (this.lastVehiclesMs) {
@@ -303,6 +319,7 @@ class LiveState {
             apply.push(() => {
               this.status = s;
               this.statusAt = statusStat.mtimeMs;
+              this.measureFps(s.frame, statusStat.mtimeMs);
             });
           } else this.mtimes.delete(statusPath);
         } catch {
@@ -375,10 +392,47 @@ class LiveState {
     }
   }
 
+  /**
+   * Frame rate from two status files: frames run / time between their modification times. Smoothed;
+   * sent to the mod when it moves by more than FPS_RESEND. Not while the scan lighting is on.
+   */
+  private measureFps(frame: number, at: number): void {
+    const prev = this.fpsSample;
+    if (!prev || frame < prev.frame || at < prev.at) {
+      this.fpsSample = { frame, at }; // first sample, or the mod restarted
+      return;
+    }
+    const dt = (at - prev.at) / 1000;
+    if (dt < FPS_MIN_SPAN_S) return;
+    this.fpsSample = { frame, at };
+    if (this.scanLight || frame === prev.frame) return;
+    const v = Math.min(FPS_MAX, Math.max(FPS_MIN, (frame - prev.frame) / dt));
+    this.fps = this.fps === null ? v : 0.7 * this.fps + 0.3 * v;
+    const rounded = Math.round(this.fps);
+    if (!this.fpsSent || Math.abs(rounded - this.fpsSent) / this.fpsSent > FPS_RESEND) {
+      this.fpsSent = rounded;
+      void this.writeRequest();
+    }
+  }
+
   private updateCommand(): void {
     const c = this.command;
     if (!c || c.state !== "pending") return;
     const s = this.status;
+    // Found by the mod when it started, so not run: sent again under a new number while it is fresh.
+    if (s?.cmd && s.cmd.seq === c.seq && s.cmd.error === "baseline" && this.lastCmd?.seq === c.seq
+      && Date.now() - this.cmdSentMs <= this.cmdTimeoutMs) {
+      const seq = Math.max(this.cmdSeq, s.lastCmdSeq) + 1;
+      this.cmdSeq = seq;
+      const resolve = this.waiters.get(c.seq);
+      if (resolve) {
+        this.waiters.delete(c.seq);
+        this.waiters.set(seq, resolve);
+      }
+      this.command = { seq, state: "pending" };
+      void this.writeRequest({ ...this.lastCmd, seq });
+      return;
+    }
     if (s?.cmd && s.cmd.seq >= c.seq) {
       this.command = s.cmd.ok ? { seq: c.seq, state: "ok" } : { seq: c.seq, state: "error", error: s.cmd.error ?? "" };
     } else if (Date.now() - this.cmdSentMs > this.cmdTimeoutMs) {

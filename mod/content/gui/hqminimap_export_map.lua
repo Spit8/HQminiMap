@@ -1,8 +1,8 @@
 -- "Exporter la carte": map.lua (bounds, meta, coarse terrain) + heightmap.lua (fine relief)
 -- in <userdata>/towns_industries/hqminimap_*.lua. The HQminiMap app watches these files and plans the capture.
 
-local io_util = ug_require "hqminimap::/hqminimap/io_util.lua"
-local collect_terrain = ug_require "hqminimap::/hqminimap/collect_terrain.lua"
+local io_util = ug_require "hqminimap::/gui/hqminimap_io_util.lua"
+local collect_terrain = ug_require "hqminimap::/gui/hqminimap_collect_terrain.lua"
 
 local M = {}
 
@@ -11,10 +11,9 @@ local GRID_N = 128
 local HEIGHTMAP_N = 512
 local HEIGHTMAP_N_FALLBACK = 256
 
-local function exportHeightmap(bounds, waterLevel, exportedAt)
+local function exportHeightmap(bounds, waterLevel)
 	for _, n in ipairs({ HEIGHTMAP_N, HEIGHTMAP_N_FALLBACK }) do
 		local hm = collect_terrain.sampleHeightmap(bounds, n, waterLevel)
-		hm.exportedAt = exportedAt
 		local ok, info = io_util.saveTable("heightmap", hm)
 		if ok then
 			io_util.log(string.format("heightmap %dx%d z=[%.1f..%.1f] -> %s", n, n, hm.minZ, hm.maxZ,
@@ -34,12 +33,10 @@ function M.run()
 	end
 	local meta = collect_terrain.gameMapMeta()
 	local waterLevel = meta and meta.waterLevel or nil
-	local exportedAt = io_util.nowUnix()
 	local grid = collect_terrain.sampleGrid(bounds, GRID_N)
 	local payload = {
 		version = 1,
 		source = "hqminimap",
-		exportedAt = exportedAt,
 		bounds = bounds,
 		gameMap = meta,
 		fingerprint = collect_terrain.fingerprint(bounds),
@@ -55,7 +52,7 @@ function M.run()
 	}
 	-- Heightmap first: the app reloads when map.lua changes, map.lua must come last.
 	-- A failed heightmap must not publish a map the app would load without relief.
-	local okHm, n = exportHeightmap(bounds, waterLevel, exportedAt)
+	local okHm, n = exportHeightmap(bounds, waterLevel)
 	if not okHm then
 		return { ok = false, error = "heightmap failed" }
 	end

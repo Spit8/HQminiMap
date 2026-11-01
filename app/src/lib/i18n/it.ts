@@ -344,11 +344,6 @@ export const it: Record<MessageKey, string> = {
 
   "live.kind.warehouses": "Magazzini",
   "live.kind.stocks": "Scorte",
-  "live.col.cost": "Costo",
-  "live.col.costTitle": "Tempo di calcolo nel gioco ad ogni aggiornamento (le operazioni complesse vengono suddivise in più fotogrammi, ≤ 3 ms per fotogramma)",
-  "live.col.load": "Carico",
-  "live.col.loadTitle": "Percentuale del tempo di gioco dedicata a questi dati: costo diviso per intervallo",
-  "live.lessThan": "< 0,1 %",
   "live.minTitle": "Minimo {n} s (0 = disattivato)",
   "live.minHint": "1 secondo è l'intervallo più breve che la mod può utilizzare: al di sotto di questo valore, non è possibile ottenere risultati più rapidi. Valori minimi: veicoli 1 secondo; linee, stazioni e traffico 5 secondi; percorsi, scorte, cittadine e industrie 10 secondi; aree delle cittadine e storico 60 secondi.",
   "lp.labels.towns": "Etichette: nomi delle cittadine",

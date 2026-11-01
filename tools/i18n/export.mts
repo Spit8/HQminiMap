@@ -1,5 +1,5 @@
 // Builds tools/i18n/units.json (input of lowCost_Translator's units mode) from the app's en.ts /
-// fr.ts and the mod's en / fr tables (i18n.lua). Run from app/: npx tsx ../tools/i18n/export.mts
+// fr.ts and the mod's en / fr tables (hqminimap_i18n.lua). Run from app/: npx tsx ../tools/i18n/export.mts
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,7 +55,7 @@ for (const key of Object.keys(fr) as (keyof typeof fr)[]) {
   const text = en[key];
   units.push({ id: `app:${key}`, text, ref: fr[key], context: section(key), kind: kind(`app:${key}`, key, text) });
 }
-const lua = readFileSync(join(root, "mod", "content", "hqminimap", "i18n.lua"), "utf8");
+const lua = readFileSync(join(root, "mod", "content", "gui", "hqminimap_i18n.lua"), "utf8");
 const modEn = luaTable(lua, "en"), modFr = luaTable(lua, "fr");
 for (const [key, text] of Object.entries(modEn)) {
   units.push({ id: `mod:${key}`, text, ref: modFr[key] ?? "", context: ctx.sections.mod!, kind: kind(`mod:${key}`, key, text) });

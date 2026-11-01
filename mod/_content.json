@@ -1,18 +1,18 @@
 {
     "archives": null,
     "files": [
+        "gui/hqminimap_collect_terrain.lua",
+        "gui/hqminimap_export_map.lua",
         "gui/hqminimap_gui.css.lua",
         "gui/hqminimap_gui.handlers.lua",
         "gui/hqminimap_gui.script.lua",
         "gui/hqminimap_gui_button.res.lua",
+        "gui/hqminimap_i18n.lua",
+        "gui/hqminimap_io_util.lua",
+        "gui/hqminimap_lighting.lua",
+        "gui/hqminimap_live_export.lua",
+        "gui/hqminimap_settings.lua",
         "gui/icons/hqminimap.tga",
-        "gui/icons/hqminimap@2x.tga",
-        "hqminimap/collect_terrain.lua",
-        "hqminimap/export_map.lua",
-        "hqminimap/i18n.lua",
-        "hqminimap/io_util.lua",
-        "hqminimap/lighting.lua",
-        "hqminimap/live_export.lua",
-        "hqminimap/settings.lua"
+        "gui/icons/hqminimap@2x.tga"
     ]
 }

@@ -344,11 +344,6 @@ export const zh: Record<MessageKey, string> = {
 
   "live.kind.warehouses": "仓库",
   "live.kind.stocks": "库存",
-  "live.col.cost": "成本",
-  "live.col.costTitle": "每次更新的计算时间（耗时较长的任务会分摊到多个帧中，每帧 ≤ 3 毫秒）",
-  "live.col.load": "负载",
-  "live.col.loadTitle": "用于此数据的游戏运行时间占比：成本 ÷ 间隔时间",
-  "live.lessThan": "< 0.1%",
   "live.minTitle": "最小值：{n} 秒 (0 = 禁用)",
   "live.minHint": "1秒是该模组更新数据的最小间隔：低于这个值，数据更新速度无法更快。 最小更新间隔：载具 1秒；线路、站点和交通 5秒；路线、库存、城镇和产业 10秒；城镇区域和历史数据 60秒。",
   "lp.labels.towns": "标签：城镇名称",

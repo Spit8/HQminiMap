@@ -1,6 +1,6 @@
 // Writes the translations of lowCost_Translator's units mode (tools/i18n/out/<lang>.json, flat
 // {id: text}) into the app (app/src/lib/i18n/<lang>.ts, same layout as fr.ts) and the mod
-// (generated <lang> tables of mod/content/hqminimap/i18n.lua).
+// (generated <lang> tables of mod/content/gui/hqminimap_i18n.lua).
 // Run from app/: npx tsx ../tools/i18n/import.mts [de,it,es,zh]
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,7 +23,7 @@ function polish(lang: string, s: string): string {
 }
 
 const frSrc = readFileSync(join(root, "app", "src", "lib", "i18n", "fr.ts"), "utf8");
-const luaPath = join(root, "mod", "content", "hqminimap", "i18n.lua");
+const luaPath = join(root, "mod", "content", "gui", "hqminimap_i18n.lua");
 let lua = readFileSync(luaPath, "utf8");
 const nl = lua.includes("\r\n") ? "\r\n" : "\n";
 

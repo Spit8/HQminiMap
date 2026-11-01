@@ -18,7 +18,7 @@ describe("translations", () => {
   });
 
   it("every mod language has the same keys and string.format codes as English", () => {
-    const lua = readFileSync(new URL("../../mod/content/hqminimap/i18n.lua", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const lua = readFileSync(new URL("../../mod/content/gui/hqminimap_i18n.lua", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const tables: Record<string, Record<string, string>> = {};
     for (const m of lua.matchAll(/\n\t(\w+) = \{\n([\s\S]*?)\n\t\},/g)) {
       const t: Record<string, string> = {};

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline simulation of the live-data export (mod/content/hqminimap/live_export.lua) with a stubbed
+"""Offline simulation of the live-data export (mod/content/gui/hqminimap_live_export.lua) with a stubbed
 TF3 API: request cadences, the five data files, the teleport command and live_status.
 
   pip install lupa
@@ -21,8 +21,10 @@ def main() -> None:
 T = 1000
 SAVED, WRITES, FOCUS = {}, {}, nil
 REQUEST = nil
-local function file(p) local f = assert(io.open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
-os = { time = function() return T end, clock = function() return T end }
+local io_open = io.open
+local function file(p) local f = assert(io_open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
+-- The game's sandbox as the mod must assume it (HQ-063): no os, no package, no io.
+os, package, io = nil, nil, nil
 -- Game build 40423: a mod may only use these userdata folders, the others throw.
 local ALLOWED = { towns_industries = true, heightmaps = true, mod_presets = true }
 local function shared(d, n)
@@ -154,6 +156,7 @@ api = {
                      getCameraData = function() return { x = 1, y = 2 } end } },
 }
 REACT = { fireEvent = function(src, name, p) OPENED = { name = name, entity = p.entity, stack = p.stack } end }
+_HQ_FILE = file
 local _mods = {}
 ug_require = function(p)
   if _mods[p] then return _mods[p] end
@@ -163,7 +166,7 @@ ug_require = function(p)
 end
 print = function() end
 ''')
-    live = rt.eval('ug_require("hqminimap::/hqminimap/live_export.lua")')
+    live = rt.eval('ug_require("hqminimap::/gui/hqminimap_live_export.lua")')
     g = rt.globals()
 
     def run(seconds: int, fps: int = 30) -> None:
@@ -245,7 +248,7 @@ print = function() end
     hist = s["live_history"]
     print("history:", hist.lines[1].tr, hist.stations[1].ld, "|", hist.stations[1].ul, "| diag", s["live_status"].history.n)
     assert hist.lines[1].tr == "1000,10;2000,25;3000,45" and hist.stations[1].ld == "1000,7" and hist.stations[1].ul == ""
-    assert s["live_status"].format == 9
+    assert s["live_status"].format == 10 and s["live_status"].frame > 0
     rt.execute('REQUEST.cmd = { seq = 1, action = "teleport", x = 300, y = -400, dist = 900 }')
     run(2)
     f = g.FOCUS
@@ -255,6 +258,20 @@ print = function() end
     g.FOCUS = None
     run(2)
     assert g.FOCUS is None, "a command runs once"
+    # A mod that starts (save or mod reloaded) with a command already in the request never runs it.
+    rt.execute('_HQ_SAVED_LIVE = ug_require("hqminimap::/gui/hqminimap_live_export.lua")')
+    rt.execute('REQUEST.cmd = { seq = 50, action = "teleport", x = 1, y = 1, dist = 900 }')
+    fresh = rt.eval('(function() local f = assert(load(_HQ_FILE("gui/hqminimap_live_export.lua")))(); return f end)()')
+    for _ in range(40):
+        fresh.tick(g.REACT)
+    status = s["live_status"]
+    print("baseline:", status.cmd.seq, status.cmd.error, "focus", g.FOCUS)
+    assert g.FOCUS is None and status.cmd.seq == 50 and status.cmd.error == "baseline"
+    rt.execute('REQUEST.cmd = { seq = 51, action = "teleport", x = 2, y = 2, dist = 900 }')
+    for _ in range(40):
+        fresh.tick(g.REACT)
+    assert g.FOCUS is not None and g.FOCUS.x == 2, "the next command runs"
+    g.FOCUS = None
     # Double-click on an object: camera + its in-game window (industry → construction, warehouse →
     # construction, vehicle → itself); open = false: camera only.
     for seq, kind, oid, want in ((2, "industries", 201, 2201), (3, "warehouses", 901, 902), (4, "vehicles", 601, 601)):
@@ -302,7 +319,7 @@ print = function() end
     print("heightmap calls during live jobs:", hmap)
     assert hmap == 0, hmap
     before = int(g.WRITES["live_vehicles"])
-    rt.execute('ug_require("hqminimap::/hqminimap/lighting.lua").isOn = function() return true end')
+    rt.execute('ug_require("hqminimap::/gui/hqminimap_lighting.lua").isOn = function() return true end')
     run(5)
     assert int(g.WRITES["live_vehicles"]) == before, (before, int(g.WRITES["live_vehicles"]))
     print("live jobs suspended while the scan lighting is on")

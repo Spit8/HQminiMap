@@ -344,11 +344,6 @@ export const de: Record<MessageKey, string> = {
 
   "live.kind.warehouses": "Lager",
   "live.kind.stocks": "Bestände",
-  "live.col.cost": "Kosten",
-  "live.col.costTitle": "Berechnungszeit im Spiel für jede Aktualisierung (längere Aufgaben werden auf mehrere Bilder verteilt, ≤ 3 ms pro Bild)",
-  "live.col.load": "Last",
-  "live.col.loadTitle": "Anteil der Spielzeit, der für diese Daten benötigt wird: Kosten geteilt durch Intervall",
-  "live.lessThan": "< 0,1 %",
   "live.minTitle": "Mindestwert {n} s (0 = deaktiviert)",
   "live.minHint": "1 s ist der feinste Schritt der Mod: darunter wird nichts schneller. Minimum: Fahrzeuge 1 s; Linien, Stationen und Verkehr 5 s; Strecken, Bestände, Städte und Industrien 10 s; Stadtgebiete und Verlauf 60 s.",
   "lp.labels.towns": "Beschriftungen: Städtenamen",

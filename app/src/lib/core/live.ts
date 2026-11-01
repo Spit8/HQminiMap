@@ -1,5 +1,5 @@
 /**
- * Live game data written by the mod (mod/content/hqminimap/live_export.lua) and the request the
+ * Live game data written by the mod (mod/content/gui/hqminimap_live_export.lua) and the request the
  * app writes back (cadences + commands). Pure: parsing and serialisation only.
  */
 import { parseUserdata, toUserdata, type LuaValue } from "./luadata";
@@ -8,7 +8,7 @@ export const LIVE_KINDS = [
   "towns", "industries", "stations", "lines", "vehicles", "stats", "routes", "stocks", "townAreas", "history",
 ] as const;
 /** Format of the files written by the mod (live_status.format); older = the game runs an old mod. */
-export const LIVE_FORMAT = 9;
+export const LIVE_FORMAT = 10;
 export type LiveKind = (typeof LIVE_KINDS)[number];
 
 export interface Town { id: number; name: string; x: number; y: number; size: number }
@@ -55,11 +55,13 @@ export interface Vehicle {
 }
 
 export interface LiveStatus {
-  t: number;
+  /** Frames the mod has run (the app measures the game's frame rate from it; the mod has no clock, HQ-063). */
+  frame: number;
   enabled: boolean;
   lastCmdSeq: number;
+  /** Answer to the last command; error "baseline": found when the mod started, not run (the app sends it again). */
   cmd: { seq: number; ok: boolean; error: string | null } | null;
-  jobs: Partial<Record<LiveKind, { ms: number; t: number; ok: boolean; error?: string; warn?: string }>>;
+  jobs: Partial<Record<LiveKind, { ok: boolean; error?: string; warn?: string }>>;
   camera: { x: number; y: number } | null;
   /** Size of the game view in pixels (= its screenshots), from the game itself. */
   screen: { w: number; h: number } | null;
@@ -291,12 +293,12 @@ export function parseStatus(text: string): LiveStatus | null {
   for (const [k, v] of Object.entries(obj(root.jobs))) {
     const o = obj(v);
     jobs[k as LiveKind] = {
-      ms: num(o.ms), t: num(o.t), ok: o.ok === true,
+      ok: o.ok === true,
       error: typeof o.error === "string" ? o.error : undefined, warn: typeof o.warn === "string" ? o.warn : undefined,
     };
   }
   return {
-    t: num(root.t), enabled: root.enabled === true, lastCmdSeq: num(root.lastCmdSeq),
+    frame: num(root.frame), enabled: root.enabled === true, lastCmdSeq: num(root.lastCmdSeq),
     cmd: Object.keys(cmd).length ? { seq: num(cmd.seq), ok: cmd.ok === true, error: typeof cmd.error === "string" ? cmd.error : null } : null,
     jobs, camera: Object.keys(cam).length ? { x: num(cam.x), y: num(cam.y) } : null,
     screen: num(scr.w) > 0 && num(scr.h) > 0 ? { w: Math.round(num(scr.w)), h: Math.round(num(scr.h)) } : null,
@@ -318,14 +320,13 @@ export type LiveCommand =
    */
   | { seq: number; action: "lighting"; on: boolean; timeSec?: number; day?: number };
 
-/** Every command also carries `at`: when the app sent it (unix s); the mod drops stale ones. */
-export type StampedCommand = LiveCommand & { at?: number };
-
 export interface LiveRequest {
   enabled: boolean;
   /** Seconds between exports per kind (0 = off). */
   intervals: Record<LiveKind, number>;
-  cmd: StampedCommand | null;
+  cmd: LiveCommand | null;
+  /** The game's frame rate as measured by the app: the mod counts time in frames (HQ-063). */
+  fps?: number;
 }
 
 export const DEFAULT_INTERVALS: Record<LiveKind, number> = {
@@ -347,6 +348,7 @@ export function renderRequest(r: LiveRequest): string {
   return toUserdata({
     enabled: r.enabled,
     intervals: { ...r.intervals },
+    ...(r.fps ? { fps: r.fps } : {}),
     ...(r.cmd ? { cmd: { ...r.cmd } } : {}),
   });
 }

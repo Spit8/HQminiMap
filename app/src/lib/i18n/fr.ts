@@ -344,11 +344,6 @@ export const fr = {
 
   "live.kind.warehouses": "Entrepôts",
   "live.kind.stocks": "Stocks",
-  "live.col.cost": "Coût",
-  "live.col.costTitle": "Temps de calcul dans le jeu à chaque mise à jour (les jobs longs sont étalés sur plusieurs images, ≤ 3 ms par image)",
-  "live.col.load": "Charge",
-  "live.col.loadTitle": "Part du temps du jeu consacrée à cette donnée : coût ÷ intervalle",
-  "live.lessThan": "< 0,1 %",
   "live.minTitle": "Minimum {n} s (0 = désactivé)",
   "live.minHint": "1 s est le pas le plus fin du mod : en dessous, rien n'est plus rapide. Minimums : véhicules 1 s ; lignes, gares et trafic 5 s ; trajets, stocks, villes et industries 10 s ; zones et historique 60 s.",
   "lp.labels.towns": "Étiquettes : noms des villes",

@@ -344,11 +344,6 @@ export const es: Record<MessageKey, string> = {
 
   "live.kind.warehouses": "Almacenes",
   "live.kind.stocks": "Existencias",
-  "live.col.cost": "Costo",
-  "live.col.costTitle": "Tiempo de cálculo en el juego para cada actualización (las tareas complejas se dividen en varios fotogramas, ≤ 3 ms por fotograma)",
-  "live.col.load": "Carga",
-  "live.col.loadTitle": "Porcentaje del tiempo de juego dedicado a esta información: costo / intervalo",
-  "live.lessThan": "< 0,1 %",
   "live.minTitle": "Mínimo {n} s (0 = desactivado)",
   "live.minHint": "1 segundo es el intervalo más rápido que ofrece el mod: si eliges un valor inferior, no podrás obtener actualizaciones más frecuentes. Valores mínimos: vehículos 1 segundo; líneas, estaciones y tráfico 5 segundos; rutas, existencias, localidades e industrias 10 segundos; áreas de las localidades e historial 60 segundos.",
   "lp.labels.towns": "Etiquetas: nombres de localidades",

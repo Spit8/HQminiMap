@@ -25,12 +25,10 @@ function M.resolveApp()
 	return candidate
 end
 
-local function sep()
-	local ok, s = pcall(function()
-		return package.config:sub(1, 1)
-	end)
-	if ok and type(s) == "string" and #s == 1 then
-		return s
+--- Path separator of the userdata folder (for the path shown in the log): no system call (HQ-063).
+local function sep(base)
+	if type(base) == "string" and base:find("\\", 1, true) then
+		return "\\"
 	end
 	return "/"
 end
@@ -45,7 +43,7 @@ local function dirPath(appObj, directory)
 	if base:sub(-1) == "/" or base:sub(-1) == "\\" then
 		return base .. directory
 	end
-	return base .. sep() .. directory
+	return base .. sep(base) .. directory
 end
 
 --- Files whose save failure was already logged (a live export retries every few seconds).
@@ -77,7 +75,10 @@ function M.saveTable(fileBase, tbl)
 	return true, {
 		directory = M.SHARED_DIR,
 		fileName = fileName,
-		pathHint = dirPath(appObj, M.SHARED_DIR) .. sep() .. fileName .. ".lua",
+		pathHint = (function()
+			local dir = dirPath(appObj, M.SHARED_DIR)
+			return dir .. sep(dir) .. fileName .. ".lua"
+		end)(),
 	}
 end
 
@@ -107,16 +108,6 @@ function M.userdataFolder()
 		return appObj.getUserDataFolder()
 	end)
 	return ok and type(base) == "string" and base or nil
-end
-
-function M.nowUnix()
-	local ok, t = pcall(function()
-		return os.time()
-	end)
-	if ok and type(t) == "number" then
-		return t
-	end
-	return nil
 end
 
 function M.log(msg)

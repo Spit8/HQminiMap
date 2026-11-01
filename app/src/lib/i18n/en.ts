@@ -343,11 +343,6 @@ export const en: Record<MessageKey, string> = {
 
   "live.kind.warehouses": "Warehouses",
   "live.kind.stocks": "Stocks",
-  "live.col.cost": "Cost",
-  "live.col.costTitle": "Computing time in the game for each update (long jobs are spread over several frames, ≤ 3 ms per frame)",
-  "live.col.load": "Load",
-  "live.col.loadTitle": "Share of the game's time spent on this data: cost ÷ interval",
-  "live.lessThan": "< 0.1 %",
   "live.minTitle": "Minimum {n} s (0 = off)",
   "live.minHint": "1 s is the mod's finest step: below it nothing gets faster. Minimums: vehicles 1 s; lines, stations and traffic 5 s; routes, stocks, towns and industries 10 s; town areas and history 60 s.",
   "lp.labels.towns": "Labels: town names",

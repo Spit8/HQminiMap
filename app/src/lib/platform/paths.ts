@@ -21,7 +21,7 @@ export interface GamePaths {
   exportDir: string;
   /** Files shared with the mod: hqminimap_<name>.lua (map, heightmap, live data). */
   sharedDir: string;
-  /** Installed mod root (contains content/hqminimap/). */
+  /** Installed mod root (contains content/gui/hqminimap_gui.script.lua). */
   modDir: string;
   /** Camera Tool paths (keyframes/<name>.lua), loaded by the player in game. */
   keyframesDir: string;

@@ -5,7 +5,7 @@ Langues : français et anglais (écrits à la main), allemand, italien, espagnol
 
 ## Langues écrites à la main : fr, en
 - App : `app/src/lib/i18n/fr.ts` (référence des clés) et `en.ts`. Ne pas toucher aux clés ni aux paramètres `{nom}`.
-- Mod : tables `en` et `fr` de `mod/content/hqminimap/i18n.lua`, en gardant les `%s` / `%d` **dans le même ordre**.
+- Mod : tables `en` et `fr` de `mod/content/gui/hqminimap_i18n.lua`, en gardant les `%s` / `%d` **dans le même ordre**.
 
 Toute nouvelle clé doit être ajoutée à `fr.ts` et `en.ts` (et au mod si besoin), puis traduite dans
 les autres langues : voir ci-dessous.

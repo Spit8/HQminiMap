@@ -2,8 +2,9 @@
 -- time of day frozen on the plan's hour and day (calendar stopped), then the player's lighting back.
 -- Driven by the app (live command "lighting"): on when GridLab writes the scan, off when the app has
 -- every frame. Restored by itself after AUTO_RESTORE_SEC, should the app never say off.
+-- No clock (HQ-063): durations are counted in frames, at the game's frame rate measured by the app.
 
-local io_util = ug_require "hqminimap::/hqminimap/io_util.lua"
+local io_util = ug_require "hqminimap::/gui/hqminimap_io_util.lua"
 
 local M = {}
 
@@ -18,9 +19,20 @@ local captureLight = { timeSec = DEFAULT_TIME_SEC, day = DEFAULT_DAY_OF_YEAR }
 local REAPPLY_SEC = 2
 local lastCheck = nil
 local reapplied = 0
--- Player's lighting while the scan lighting is on (nil: off), and when it was set (wall clock, s).
+-- Player's lighting while the scan lighting is on (nil: off), and the frame it was set at.
 local snapshot = nil
 local onSince = nil
+-- Frames counted by tick(); frames per second as measured by the app (setFps), 30 until known.
+local frame = 0
+local fps = 30
+
+--- Frame rate of the game (live_export passes the one the app measured).
+function M.setFps(v)
+	v = tonumber(v)
+	if v ~= nil and v >= 5 and v <= 240 then
+		fps = v
+	end
+end
 
 local function getCloudCoverage()
 	local ok, v = pcall(function()
@@ -181,7 +193,7 @@ function M.on(timeSec, day)
 	if snapshot == nil then
 		snapshot = lightingSnapshot()
 	end
-	onSince = io_util.nowUnix()
+	onSince = frame
 	local ok, err = pcall(applyCaptureLighting)
 	io_util.log(string.format("lighting on: t=%ss day=%s%s", tostring(captureLight.timeSec), tostring(captureLight.day),
 		ok and "" or (" error " .. tostring(err))))
@@ -207,12 +219,13 @@ end
 --- game's weather may bring clouds back (or move the time): the capture lighting is set again as
 --- soon as it drifts (checked every REAPPLY_SEC).
 function M.tick()
-	local now = io_util.nowUnix()
-	if snapshot ~= nil and onSince ~= nil and now ~= nil and now - onSince > AUTO_RESTORE_SEC then
+	frame = frame + 1
+	local now = frame
+	if snapshot ~= nil and onSince ~= nil and now - onSince > AUTO_RESTORE_SEC * fps then
 		M.off("timeout")
 		return
 	end
-	if snapshot == nil or now == nil or (lastCheck ~= nil and now - lastCheck < REAPPLY_SEC) then
+	if snapshot == nil or (lastCheck ~= nil and now - lastCheck < REAPPLY_SEC * fps) then
 		return
 	end
 	lastCheck = now

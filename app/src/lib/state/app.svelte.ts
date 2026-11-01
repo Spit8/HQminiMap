@@ -269,10 +269,11 @@ class AppState {
         this.mapError = "map.noRelief";
         return;
       }
+      // Maps exported before 1.0.2 carry their date; since then the file's date (the mod has no clock, HQ-063).
       const exported = luaNum(mapText, "exportedAt");
       this.map = {
         bounds, hm, mapPath, mapMtimeMs: st.mtimeMs,
-        exportedAt: Number.isFinite(exported) ? exported : null,
+        exportedAt: Number.isFinite(exported) ? exported : Math.floor(st.mtimeMs / 1000),
         legacy: !mapPath.replace(/\\/g, "/").includes("/towns_industries/"),
         fingerprint: luaNumList(mapText, "fingerprint").length ? luaNumList(mapText, "fingerprint") : null,
         climateId: luaStr(mapText, "climateId"),
