@@ -4,6 +4,7 @@
 -- live_towns / live_industries / live_stations / live_lines / live_vehicles / live_stats /
 -- live_routes, plus live_status (frame count, job results, first warning, last command). Driven every frame by
 -- the GUI pumps (handlers). Fields verified in game by the live probe (2026-10-25).
+-- While the file is missing (the app was never started) it is not read in a loop (1.0.3, see readRequest).
 
 local io_util = ug_require "hqminimap::/gui/hqminimap_io_util.lua"
 
@@ -13,6 +14,23 @@ local M = {}
 -- per frame, fps being the game's frame rate measured by the app from the status' frame count
 -- (request.fps; 30 until known). Request re-read every REQUEST_FRAMES frames.
 local REQUEST_FRAMES = 30
+-- Reading a file that is not there makes the game log a warning, an exception, a stack-trace lookup
+-- and an ERROR line each time (build 40423: a hang every few seconds for a player without the app).
+-- Without the probe below, after a failed read the next one waits this long, in REAL seconds
+-- (api.util.getApplicationTime, GUI thread; the frame seconds of now() if the game has no such clock):
+-- the first delay, then the last one for every following failure. The normal cadence (REQUEST_FRAMES)
+-- comes back as soon as a request is read.
+local ABSENT_RETRY_SEC = { 30, 60 }
+-- Folder listing probe (app.getAllUserdata, io_util.listNames): reading nothing, so nothing logged by the
+-- game, it tells every PROBE_SEC whether the request file is there. NOT VERIFIED IN GAME: what the
+-- listing returns is unknown, so the module checks it once, on its own (it must name hqminimap_live_status,
+-- written by this mod, and cost less than PROBE_MAX_COST_SEC): otherwise the probe is given up for the
+-- session and the delays above apply. A read is still forced every PROBE_SAFETY_SEC, in case a listing
+-- that looked right goes stale.
+local PROBE_LISTING = true
+local PROBE_SEC = 5
+local PROBE_SAFETY_SEC = 180
+local PROBE_MAX_COST_SEC = 0.02
 local DEFAULT_FPS = 30
 local STATUS_SEC = 2
 -- Status cadence while the live data are off.
@@ -34,6 +52,16 @@ local HISTORY_POINTS = 24
 local NAME_TTL = 30
 
 local request = nil
+--- Failed reads of the request in a row, and wall() before which it is not read again (nil: normal cadence).
+local requestMisses = 0
+local nextRequestRead = nil
+--- wall() of the last read of the request file (nil: none yet; the listing probe does not count).
+local lastRequestRead = nil
+--- The first failed read is logged once (the shape of what the game gives back for a missing file).
+local missLogged = false
+--- The listing probe: given up for the session, and its first listing already looked at.
+local probeOff = false
+local probeJudged = false
 local frame = 0
 -- Seconds of game running counted from the frames (see now()).
 local elapsed = 0
@@ -1707,20 +1735,151 @@ local function takeCommand(react)
 	return true
 end
 
+--- Real seconds since the game started (api.util.getApplicationTime, GUI thread only), nil without it.
+local function realNow()
+	local ok, v = pcall(function()
+		return api.util.getApplicationTime()
+	end)
+	if ok and type(v) == "number" then
+		return v
+	end
+	return nil
+end
+
+--- Time of the request delays: real seconds, else the frame seconds of now(). A switch from one to the
+--- other (never seen) drops the delay in course: the unit is not the same.
+local wallReal = nil
+local function wall()
+	local v = realNow()
+	if (v ~= nil) ~= wallReal then
+		wallReal = v ~= nil
+		nextRequestRead = nil
+	end
+	return v or now()
+end
+
+local function listsName(names, base)
+	for _, n in pairs(names) do
+		if type(n) == "string" and n:find(base, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function giveUpProbe(why)
+	probeOff = true
+	io_util.log("folder listing probe off: " .. why .. "; the request is read every " .. ABSENT_RETRY_SEC[1] .. "-" ..
+		ABSENT_RETRY_SEC[#ABSENT_RETRY_SEC] .. " s instead")
+end
+
+--- Whether the folder listing names the request file: true / false, nil when the probe is off.
+--- The first listing is logged and judged: it must name this mod's own status file and be cheap.
+local function askListing()
+	local t0 = realNow()
+	local names, why = io_util.listNames()
+	local t1 = realNow()
+	if names == nil then
+		giveUpProbe("listing unusable (" .. tostring(why) .. ")")
+		return nil
+	end
+	if not probeJudged then
+		probeJudged = true
+		local cost = (t0 ~= nil and t1 ~= nil) and (t1 - t0) or nil
+		local total, ours = 0, {}
+		for _, n in pairs(names) do
+			total = total + 1
+			if #ours < 4 and type(n) == "string" and n:find("hqminimap_", 1, true) then
+				ours[#ours + 1] = n
+			end
+		end
+		io_util.log(string.format("listing of towns_industries: %d names, %s, hqminimap: %s", total,
+			cost ~= nil and string.format("%.2f ms", cost * 1000) or "no clock", table.concat(ours, ", ")))
+		if cost ~= nil and cost > PROBE_MAX_COST_SEC then
+			giveUpProbe("the listing is too slow")
+			return nil
+		end
+		if not listsName(names, "hqminimap_live_status") then
+			giveUpProbe("the listing does not name hqminimap_live_status, written by this mod")
+			return nil
+		end
+	end
+	return listsName(names, "hqminimap_live_request")
+end
+
+--- Read the app's request file (w = wall()). Normal cadence while it reads. While there is none: with the
+--- probe, the folder listing decides (no read of a missing file, one forced every PROBE_SAFETY_SEC);
+--- without it, a failed read is followed by ABSENT_RETRY_SEC (no log in a loop for a player who never
+--- started the app). The first read, at the first frame, always reads.
+local function readRequest(w)
+	local listed = nil
+	if PROBE_LISTING and not probeOff and lastRequestRead ~= nil and (request == nil or requestMisses > 0) then
+		listed = askListing()
+		if listed == false and w - lastRequestRead < PROBE_SAFETY_SEC then
+			nextRequestRead = w + PROBE_SEC
+			return
+		end
+	end
+	lastRequestRead = w
+	local loaded = io_util.loadTable("live_request")
+	-- A missing file: the game logs the error and gives back a table with nothing in it, not nil (in-game
+	-- test of 2026-12-20: with a nil test only, the backoff never started). A request has at least one
+	-- of the fields the app writes (it always writes `enabled`, `intervals`): without any, there is none.
+	local shape = nil
+	if loaded == nil then
+		shape = "nil"
+	elseif loaded.enabled == nil and loaded.intervals == nil and loaded.cmd == nil and loaded.fps == nil then
+		local keys = 0
+		for _ in pairs(loaded) do
+			keys = keys + 1
+		end
+		shape = "a table with " .. keys .. " keys"
+		loaded = nil
+	end
+	if loaded ~= nil then
+		request = loaded
+		requestMisses = 0
+		nextRequestRead = nil
+		pcall(function()
+			(ug_require "hqminimap::/gui/hqminimap_lighting.lua").setFps(fps())
+		end)
+		return
+	end
+	-- A failed read must not drop the request we already have (that would cancel the running job).
+	requestMisses = requestMisses + 1
+	if not missLogged then
+		-- Once: what the game gives back for a missing file (the log of the game shows its own error).
+		missLogged = true
+		io_util.log("no request from the app yet (loadUserdata gave " .. tostring(shape) .. ")")
+	end
+	-- With a request already read, the file existed: a first failure is the app writing it at that
+	-- moment, retried at the normal cadence. Without one, it is missing: wait at once.
+	local failures = requestMisses - (request ~= nil and 1 or 0)
+	if failures >= 1 then
+		if PROBE_LISTING and not probeOff then
+			-- Listed but unreadable (the app writing it, or a broken file): wait as without the probe.
+			-- Not listed (the forced read) or the first one: the listing is asked again soon.
+			nextRequestRead = w + (listed == true and ABSENT_RETRY_SEC[1] or PROBE_SEC)
+		else
+			nextRequestRead = w + ABSENT_RETRY_SEC[math.min(failures, #ABSENT_RETRY_SEC)]
+		end
+	end
+end
+
 --- One frame of work: read the request, run a pending command, run (or continue) at most one job.
 function M.tick(react)
 	frame = frame + 1
 	elapsed = elapsed + 1 / fps()
 	local t = now()
-	if frame == 1 or frame % REQUEST_FRAMES == 0 then
-		local loaded = io_util.loadTable("live_request")
-		-- A failed read must not drop the request we already have (that would cancel the running job).
-		if loaded ~= nil then
-			request = loaded
-			pcall(function()
-				(ug_require "hqminimap::/gui/hqminimap_lighting.lua").setFps(fps())
-			end)
+	local due, w = frame == 1 or frame % REQUEST_FRAMES == 0, nil
+	if nextRequestRead ~= nil then
+		w = wall()
+		if nextRequestRead ~= nil then -- (wall() drops the delay when the clock changes)
+			due = w >= nextRequestRead
 		end
+	end
+	if due then
+		readRequest(w or wall())
 		if takeCommand(react) then
 			writeStatus()
 			lastStatus = t

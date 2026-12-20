@@ -98,6 +98,28 @@ function M.loadTable(fileBase)
 	return nil
 end
 
+--- Names in <userdata>/towns_industries from the folder listing (app.getAllUserdata, app.d.tl): nothing is
+--- read, so the game logs nothing for a missing file. NOT VERIFIED IN GAME: the form of the names (with or
+--- without ".lua", with a path) and the cost are unknown; hqminimap_live_export.lua judges the first
+--- listing on its own and logs it once. Only used when its PROBE_LISTING is on.
+--- @return table of names, or nil and the reason
+function M.listNames()
+	local appObj = M.resolveApp()
+	if appObj == nil then
+		return nil, "app unavailable"
+	end
+	local ok, names = pcall(function()
+		return appObj.getAllUserdata(M.SHARED_DIR)
+	end)
+	if not ok then
+		return nil, tostring(names)
+	end
+	if type(names) ~= "table" then
+		return nil, "a " .. type(names)
+	end
+	return names
+end
+
 --- The userdata folder the game uses (logged at start: tells which game folder the app must read).
 function M.userdataFolder()
 	local appObj = M.resolveApp()

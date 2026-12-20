@@ -14,15 +14,35 @@ from lupa import lua54 as L
 MOD = Path(__file__).resolve().parents[1] / "mod" / "content"
 
 
-def main() -> None:
+def make_runtime(probe: bool = False):
+    """A fresh Lua runtime with the stubbed game, and the live export module loaded in it.
+    probe: the module's folder-listing probe (PROBE_LISTING) switched on (the checks of the plain delays run
+    with it off; the module ships with it on)."""
     rt = L.LuaRuntime()
     rt.globals().MODDIR = str(MOD).replace("\\", "/")
+    rt.globals().PROBE = probe
     rt.execute(r'''
 T = 1000
 SAVED, WRITES, FOCUS = {}, {}, nil
 REQUEST = nil
+-- Reads of the request file (the game logs an error for each one of a missing file) and the folder listing.
+LOADS, LISTCALLS, LISTING = 0, 0, {}
+-- The listing: "auto" (what this mod saved), "error", or a table of names; FORM = "plain" | "lua" | "path";
+-- COSTLY: each listing takes 50 ms on the clock. APPTIME_OFF: the game has no api.util.getApplicationTime.
+FORM, COSTLY, APPTIME_OFF = "plain", false, false
+-- A missing file: the game logs the error and loadUserdata returns a table, not nil, taken here as an EMPTY one
+-- (in-game test of 2026-12-20: with a nil test the 1.0.3 backoff never started, one read every 30 frames). MISSING = "nil" and
+-- "junk" (a table with something else than a request in it) are the other possible shapes, kept to prove the
+-- module copes with all of them: only a table with `enabled` is a request.
+MISSING = "empty"
 local io_open = io.open
-local function file(p) local f = assert(io_open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close(); return s end
+local function file(p)
+  local f = assert(io_open(MODDIR .. "/" .. p, "r")); local s = f:read("a"); f:close()
+  if p == "gui/hqminimap_live_export.lua" then
+    local n; s, n = s:gsub("local PROBE_LISTING = %a+", "local PROBE_LISTING = " .. tostring(PROBE)); assert(n == 1)
+  end
+  return s
+end
 -- The game's sandbox as the mod must assume it (HQ-063): no os, no package, no io.
 os, package, io = nil, nil, nil
 -- Game build 40423: a mod may only use these userdata folders, the others throw.
@@ -35,7 +55,33 @@ end
 app = {
   saveUserdata = function(d, n, t) n = shared(d, n); SAVED[n] = t; WRITES[n] = (WRITES[n] or 0) + 1 end,
   removeUserdata = function() end,
-  loadUserdata = function(d, n) if shared(d, n) == "live_request" then return REQUEST end end,
+  loadUserdata = function(d, n)
+    if shared(d, n) == "live_request" then
+      LOADS = LOADS + 1
+      if REQUEST == nil then
+        if MISSING == "nil" then return nil elseif MISSING == "junk" then return { error = "No such file" } end
+        return {}
+      end
+      return REQUEST
+    end
+  end,
+  getAllUserdata = function(d)
+    LISTCALLS = LISTCALLS + 1
+    if COSTLY then T = T + 0.05 end
+    if LISTING == "error" then error("listing refused") end
+    if LISTING == "auto" then
+      -- What the game would list: the files this mod saved (and the request), named in FORM.
+      local function form(n)
+        if FORM == "lua" then return n .. ".lua" elseif FORM == "path" then return "C:/UD/towns_industries/" .. n .. ".lua" end
+        return n
+      end
+      local out = { "mod_preset_of_someone_else" }
+      for n in pairs(SAVED) do out[#out + 1] = form("hqminimap_" .. n) end
+      if REQUEST ~= nil then out[#out + 1] = form("hqminimap_live_request") end
+      return out
+    end
+    return LISTING
+  end,
   getUserDataFolder = function() return "C:/UD" end,
 }
 local CT = setmetatable({}, { __index = function(_, k) return k end })
@@ -106,6 +152,8 @@ api = {
                     StockListType = { InputStock = "IN", OutputStock = "OUT", StorageStock = "STORE" } },
            -- No calcPos: the native helper cannot take the Lua tables getComponent returns.
            EdgeGeometry = { Type = { ARC = "ARC", STRAIGHT = "STRAIGHT", CUBIC_SPLINE = "CUBIC_SPLINE", CUBIC_OFFSET_SPLINE = "CUBIC_OFFSET_SPLINE" } } },
+  -- The real clock (GUI thread): T, which advances one second per simulated second whatever the frame rate.
+  util = { getApplicationTime = function() if APPTIME_OFF then error("no such clock") end return T end },
   res = { streetTypeRep = { get = function(id) return id == 7 and { laneConfigs = {
               { forward = true }, { forward = true }, { forward = true }, { forward = false }, { forward = false } } } or nil end },
           cargoTypeRep = { getPassengerCargoTypeId = function() return 0 end,
@@ -167,16 +215,155 @@ end
 print = function() end
 ''')
     live = rt.eval('ug_require("hqminimap::/gui/hqminimap_live_export.lua")')
-    g = rt.globals()
+    return rt, live, rt.globals()
 
+
+REQ = ('REQUEST = { enabled = true, intervals = { towns = 10, industries = 10, stations = 5, lines = 5, vehicles = 1, '
+       'stats = 5, routes = 5, stocks = 5, townAreas = 5, history = 5 } }')
+
+
+def runner(live, g):
     def run(seconds: int, fps: int = 30) -> None:
         for _ in range(seconds):
             for _ in range(fps):
                 live.tick(g.REACT)
             g.T = g.T + 1
+    return run
 
+
+def check_request_backoff() -> None:
+    """1.0.3: a missing request is not read in a loop (the game logs an error for each read of a missing file)."""
+    # The app was never started: read at the first frame, then not before 30 s, then every 60 s.
+    rt, live, g = make_runtime()
+    run = runner(live, g)
+    loads = lambda: int(g.LOADS)
     run(3)
     assert g.SAVED["live_towns"] is None, "disabled by default (no request)"
+    assert g.SAVED["live_status"] is not None, "the status still tells the app the game runs"
+    run(25)
+    assert loads() == 1, loads()  # 28 s: the read of the first frame only (it was every second)
+    run(5)
+    assert loads() == 2, loads()  # 33 s: the second after 30 s
+    run(55)
+    assert loads() == 2, loads()  # 88 s: the next after 60 s more
+    rt.execute(REQ)
+    run(5)
+    assert g.SAVED["live_towns"] is not None, "the request is read once the delay is over"
+    before = loads()
+    run(10)
+    assert loads() - before == 10, loads() - before  # normal cadence back: one read per 30 frames
+    # The file goes (or is being written): the request already read stays, the first failure is retried
+    # at the normal cadence, the next ones back off (30 s, then 60 s).
+    vehicles = int(g.WRITES["live_vehicles"])
+    rt.execute("REQUEST = nil")
+    before = loads()
+    run(2)
+    assert loads() - before == 2, loads() - before
+    run(25)
+    assert loads() - before == 2, loads() - before
+    run(10)
+    assert loads() - before == 3, loads() - before
+    assert int(g.WRITES["live_vehicles"]) > vehicles + 30, "the request already read keeps the export going"
+    rt.execute(REQ)
+    run(60)
+    before = loads()
+    run(5)
+    assert loads() - before == 5 and g.SAVED["live_status"].enabled, "back to the normal cadence"
+    # The app closed: its last request says enabled = false, which the mod reads at the normal cadence.
+    rt.execute('REQUEST.enabled = false')
+    run(2)
+    stopped = int(g.WRITES["live_vehicles"])
+    run(10)
+    assert int(g.WRITES["live_vehicles"]) == stopped and not g.SAVED["live_status"].enabled, "enabled = false stops the export"
+    print("request backoff OK (reads: normal cadence, 30 s, 60 s, back to normal once read)")
+
+    # The game giving nil, or a table with something else in it, for a missing file backs off the same way.
+    for shape in ("nil", "junk"):
+        rt, live, g = make_runtime()
+        run = runner(live, g)
+        rt.execute('MISSING = "%s"' % shape)
+        run(28)
+        assert int(g.LOADS) == 1, (shape, int(g.LOADS))
+        run(5)
+        assert int(g.LOADS) == 2, (shape, int(g.LOADS))
+        rt.execute(REQ)
+        run(60)
+        assert g.SAVED["live_towns"] is not None, shape
+    print("request backoff OK (missing file read as nil, or as a table without a request)")
+
+    # The delays are in real seconds (api.util.getApplicationTime): the same at any frame rate.
+    rt, live, g = make_runtime()
+    run = runner(live, g)
+    run(28, fps=144)
+    assert int(g.LOADS) == 1, int(g.LOADS)
+    run(5, fps=144)
+    assert int(g.LOADS) == 2, int(g.LOADS)
+    # Without that clock the frame seconds of now() count (fps 30 assumed): a faster game reads sooner.
+    rt, live, g = make_runtime()
+    run = runner(live, g)
+    rt.execute("APPTIME_OFF = true")
+    run(28)
+    assert int(g.LOADS) == 1, int(g.LOADS)
+    run(5)
+    assert int(g.LOADS) == 2, int(g.LOADS)
+    rt, live, g = make_runtime()
+    run = runner(live, g)
+    rt.execute("APPTIME_OFF = true")
+    run(7, fps=144)
+    assert int(g.LOADS) == 2, int(g.LOADS)
+    print("request delays OK (real seconds at any frame rate, frame seconds without that clock)")
+
+    # The folder listing probe (on in the module): after the read of the first frame nothing is read while
+    # the listing does not name the request, but one forced read every PROBE_SAFETY_SEC (180 s).
+    for form in ("plain", "lua", "path"):
+        rt, live, g = make_runtime(probe=True)
+        run = runner(live, g)
+        rt.execute('LISTING = "auto"; FORM = "%s"' % form)
+        run(170)
+        assert int(g.LOADS) == 1 and int(g.LISTCALLS) >= 30, (form, int(g.LOADS), int(g.LISTCALLS))
+        assert g.SAVED["live_status"] is not None
+        run(15)
+        assert int(g.LOADS) == 2, (form, "a read is still forced every 180 s", int(g.LOADS))
+        rt.execute(REQ)
+        run(7)
+        assert g.SAVED["live_towns"] is not None, (form, "listed: read within PROBE_SEC")
+        before, calls = int(g.LOADS), int(g.LISTCALLS)
+        run(5)
+        assert int(g.LOADS) - before == 5 and int(g.LISTCALLS) == calls, (form, "no listing while the request reads")
+    # The request is there from the start: read at the first frame, no listing at all.
+    rt, live, g = make_runtime(probe=True)
+    run = runner(live, g)
+    rt.execute('LISTING = "auto"; ' + REQ)
+    run(30)
+    assert g.SAVED["live_towns"] is not None and int(g.LISTCALLS) == 0
+    # A listing that does not name the mod's own status file cannot be trusted: probe given up, the
+    # delays of the plain backoff apply (a read of the listing at 5 s, then 60 s).
+    for how in ("{}", '"error"', '"auto"; COSTLY = true'):
+        rt, live, g = make_runtime(probe=True)
+        run = runner(live, g)
+        rt.execute("LISTING = " + how)
+        run(12)
+        assert int(g.LOADS) == 2 and int(g.LISTCALLS) == 1, (how, int(g.LOADS), int(g.LISTCALLS))
+        run(50)
+        assert int(g.LOADS) == 2 and int(g.LISTCALLS) == 1, (how, int(g.LOADS), int(g.LISTCALLS))
+        rt.execute(REQ)
+        run(12)
+        assert g.SAVED["live_towns"] is not None, how
+    # Listed but unreadable (the app writing it, a broken file): waits 30 s, not 5.
+    rt, live, g = make_runtime(probe=True)
+    run = runner(live, g)
+    rt.execute('LISTING = { "hqminimap_live_status", "hqminimap_live_request" }')
+    run(30)
+    assert int(g.LOADS) == 2, int(g.LOADS)
+    run(10)
+    assert int(g.LOADS) == 3, int(g.LOADS)
+    print("request probe OK (listing named in three forms, forced read, untrusted / failing / slow listing given up)")
+
+
+def main() -> None:
+    check_request_backoff()
+    rt, live, g = make_runtime()
+    run = runner(live, g)
     rt.execute('REQUEST = { enabled = true, intervals = { towns = 10, industries = 10, stations = 5, lines = 5, vehicles = 1, stats = 5, routes = 5, stocks = 5, townAreas = 5, history = 5 } }')
     rt.execute('comps[501].LOG_BOOK = logbook({ itemsTransported = log({ 1000, 2000, 3000 }, { 10, 25, 45 }) })')
     rt.execute('comps[301].LOG_BOOK = logbook({ itemsLoaded = log({ 1000 }, { 7 }) })')

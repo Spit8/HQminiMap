@@ -8,6 +8,7 @@ import {
   type Industry, type Line, type LiveHistory, type LiveKind, type LiveRequest, type LiveStats, type LiveStatus, type LiveStocks,
   type Station, type Town, type Vehicle,
 } from "$lib/core/live";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { buildRoutes, routeParts, type Pt, type RouteParts } from "$lib/core/routes";
 import { townOutline } from "$lib/core/towns";
 import { ensureDir, fileStat, readText, removeFile, writeText } from "$lib/platform/fsx";
@@ -23,6 +24,8 @@ const FPS_MIN = 5, FPS_MAX = 240, FPS_RESEND = 0.2;
 const CMD_TIMEOUT_MS = 6000;
 /** The scan: the game may be slow to read the request (heavy map, low frame rate). */
 const SCAN_TIMEOUT_MS = 12000;
+/** App closing: the last request (enabled = false) is waited for this long at most, so the window always closes. */
+const SHUTDOWN_MS = 1500;
 /**
  * Vehicle trails: fallback tracks of ships / aircraft and gap filling of the other lines. One point
  * per step (m), at most max points per vehicle; only ships' / aircraft's trails are kept on disk.
@@ -135,13 +138,60 @@ class LiveState {
   private scanLight = false;
   private writeChain: Promise<void> = Promise.resolve();
   private clockTimer: ReturnType<typeof setInterval> | null = null;
+  /** The app is closing: the request file left on disk must tell the mod to stop (see shutdown). */
+  private closing = false;
+  private closeHooked = false;
 
   start(paths: GamePaths | null): void {
     this.paths = paths;
     this.mtimes.clear();
     if (!this.timer) this.timer = setInterval(() => void this.poll(), POLL_MS);
     if (!this.clockTimer) this.clockTimer = setInterval(() => (this.now = Date.now()), 5000);
+    this.hookClose();
     void this.writeRequest();
+  }
+
+  /**
+   * The request file stays on disk when the app is gone, with `enabled` on: the mod would go on
+   * exporting for nobody. On a close of the window, write it again with enabled = false first.
+   * Tauri closes the window itself once this handler returns (core:window:allow-destroy, capabilities).
+   */
+  private hookClose(): void {
+    if (this.closeHooked) return;
+    this.closeHooked = true;
+    try {
+      void getCurrentWindow()
+        .onCloseRequested(async () => {
+          try {
+            await this.shutdown();
+          } catch (err) {
+            console.warn("shutdown", err); // never keep the window open
+          }
+        })
+        .catch((err) => console.warn("onCloseRequested", err));
+    } catch (err) {
+      // Outside Tauri (browser preview): nothing to hook.
+      console.warn("onCloseRequested", err);
+    }
+  }
+
+  /**
+   * Write the request one last time with the live data off and no command, then stop polling. Only the
+   * file changes (not the saved settings): the next start of the app writes them again. Resolves once
+   * written, or after SHUTDOWN_MS.
+   */
+  async shutdown(): Promise<void> {
+    if (this.closing || !this.paths) return;
+    this.closing = true;
+    if (this.timer) clearInterval(this.timer);
+    if (this.clockTimer) clearInterval(this.clockTimer);
+    this.timer = this.clockTimer = null;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.writeRequest(),
+      new Promise<void>((resolve) => (timeout = setTimeout(resolve, SHUTDOWN_MS))),
+    ]);
+    clearTimeout(timeout);
   }
 
   setSettings(patch: Partial<LiveSettings>): void {
@@ -212,9 +262,10 @@ class LiveState {
     // The pending command stays in the file until the mod answers or times out (a settings re-write
     // must not lose it), then it is removed. A mod that restarts (save or mod reloaded) never runs
     // the command it finds at its first read ("baseline"); the app sends it again if still wanted.
-    if (cmd) this.lastCmd = cmd;
+    if (cmd && !this.closing) this.lastCmd = cmd;
     const req: LiveRequest = {
-      enabled: this.settings.enabled, intervals: this.settings.intervals, cmd: this.lastCmd, fps: this.fpsSent || undefined,
+      enabled: this.settings.enabled && !this.closing, intervals: this.settings.intervals,
+      cmd: this.closing ? null : this.lastCmd, fps: this.fpsSent || undefined,
     };
     try {
       await ensureDir(p.sharedDir);
